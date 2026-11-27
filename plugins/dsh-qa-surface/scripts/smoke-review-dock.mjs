@@ -8,9 +8,12 @@ const writingPrompt = "Подготовь подробный план встре
 const answer =
   "Начните встречу с цели. Затем обсудите открытые вопросы и определите, кто отвечает за каждый следующий шаг.";
 const correctedAnswer = `${answer} Запишите сроки действий и опубликуйте список решений в заметках встречи.`;
+const passHeading = "Итог проверки";
+const passLines = "(1) Сроки указаны.\n(2) Место для итогов указано.";
+const longPath = `docs/${"meeting-notes/".repeat(25)}index.md`;
 const reviewedPass = {
   verdict: "pass",
-  summary: "В плане указаны сроки и место для итогов встречи.",
+  summary: `### ${passHeading}\n\n${passLines}\n\n- **Сроки** согласованы.\n- Итоги записаны в \`${longPath}\`.`,
   issues: [],
   comparisons: [],
 };
@@ -21,9 +24,9 @@ const reviewedRevise = {
     {
       severity: "major",
       category: "missing-qualification",
-      claim: "Следующие шаги",
-      problem: "Ответственные указаны, но сроки пропущены.",
-      requiredFix: "Добавьте срок для каждого действия.",
+      claim: "**Следующие шаги**",
+      problem: "Ответственные указаны, но **сроки пропущены**.",
+      requiredFix: "Добавьте поле `срок` для каждого действия.",
     },
     {
       severity: "minor",
@@ -180,11 +183,24 @@ async function runReviewDetailsPass(page, control, send, evidence) {
   });
   await revised.click();
   await dialog.getByText(reviewedRevise.summary, { exact: true }).waitFor();
+  const panel = dialog.getByTestId("qa-surface-modal-panel");
+  assert.equal((await panel.boundingBox()).width, 960);
+  assert.equal(
+    await panel.evaluate(
+      (el) => el.ownerDocument.defaultView.getComputedStyle(el).maxHeight,
+    ),
+    "852px",
+  );
   assert.equal(await dialog.getByRole("listitem").count(), 2);
-  for (const issue of reviewedRevise.issues) {
-    await dialog.getByText(issue.problem, { exact: true }).waitFor();
-    await dialog.getByText(issue.requiredFix, { exact: true }).waitFor();
-  }
+  for (const text of ["Следующие шаги", "сроки пропущены"])
+    await dialog
+      .locator("strong")
+      .and(dialog.getByText(text, { exact: true }))
+      .waitFor();
+  await dialog
+    .locator("code")
+    .and(dialog.getByText("срок", { exact: true }))
+    .waitFor();
   if (evidence)
     await page.screenshot({ path: join(evidence, "verdict-revise.png") });
 
@@ -209,8 +225,24 @@ async function runReviewDetailsPass(page, control, send, evidence) {
 
   await passed.focus();
   await page.keyboard.press("Enter");
-  await dialog.getByText(reviewedPass.summary, { exact: true }).waitFor();
-  assert.equal(await dialog.getByRole("list").count(), 0);
+  const passTitle = dialog.getByRole("heading", { name: passHeading });
+  await passTitle.waitFor();
+  const lines = dialog.getByText(passLines, { exact: true });
+  assert.equal(await lines.innerText(), passLines);
+  const list = dialog.getByRole("list");
+  assert.equal(await list.getByRole("listitem").count(), 2);
+  assert.equal(
+    await list.evaluate(
+      (el) => el.ownerDocument.defaultView.getComputedStyle(el).listStyleType,
+    ),
+    "disc",
+  );
+  const path = list
+    .locator("code")
+    .and(list.getByText(longPath, { exact: true }));
+  assert((await path.evaluate((el) => el.getClientRects().length)) > 1);
+  assert((await panel.boundingBox()).width <= 390);
+  assert(await body.evaluate((el) => el.scrollWidth <= el.clientWidth));
   await page.keyboard.press("Tab");
   assert(await close.evaluate((el) => el === el.ownerDocument.activeElement));
   if (evidence)
@@ -218,10 +250,14 @@ async function runReviewDetailsPass(page, control, send, evidence) {
   await page.keyboard.press("Escape");
   assert(await passed.evaluate((el) => el === el.ownerDocument.activeElement));
 
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload();
   await passed.click();
-  await dialog.getByText(reviewedPass.summary, { exact: true }).waitFor();
+  await passTitle.waitFor();
+  if (evidence)
+    await page.screenshot({ path: join(evidence, "verdict-pass-desktop.png") });
   console.log(
-    "packed QA review details: revise, pass, live replacement, keyboard and replay passed",
+    "packed QA review details: desktop size, Markdown, mobile wrapping, live replacement, keyboard and replay passed",
   );
 }

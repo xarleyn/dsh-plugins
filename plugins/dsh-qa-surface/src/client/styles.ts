@@ -253,6 +253,7 @@ export const QA_SURFACE_STYLES = String.raw`
 .dsh-qa-modal *{box-sizing:border-box}
 .dsh-qa-modal__panel{display:flex;flex-direction:column;width:min(560px,100%);max-height:min(640px,calc(100vh - 48px));border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-2);box-shadow:0 18px 48px var(--dsh-qa-overlay);overflow:hidden}
 .dsh-qa-modal__panel--wide{width:min(720px,100%)}
+.dsh-qa-modal__panel--review{width:min(960px,100%);max-height:min(880px,calc(100vh - 48px));max-height:min(880px,calc(100dvh - 48px))}
 .dsh-qa-modal__head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:16px 18px 12px;border-bottom:1px solid var(--dsw-alias-border-l2)}
 .dsh-qa-modal__title{margin:0;color:var(--dsw-alias-label-primary);font-size:15px;font-weight:600;line-height:20px}
 .dsh-qa-modal__close{appearance:none;display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:0 0;color:var(--dsw-alias-label-tertiary);cursor:pointer}
@@ -739,19 +740,22 @@ span.dsh-qa-message__image[data-state="loading"]{animation:dsh-qa-spin 1.2s line
 .dsh-qa-message__detail-action:focus-visible{outline:var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsh-qa-accent));outline-offset:1px}
 .dsh-qa-message__detail-action[data-status=pass] .dsh-qa-review-icon,.dsh-qa-review-details__verdict[data-status=pass] .dsh-qa-review-icon{color:var(--dsw-alias-state-success-primary)}
 .dsh-qa-message__detail-action[data-status=revise] .dsh-qa-review-icon,.dsh-qa-review-details__verdict[data-status=revise] .dsh-qa-review-icon{color:var(--dsh-qa-warning-hover)}
-.dsh-qa-review-details{display:grid;gap:16px;padding-top:8px;color:var(--dsw-alias-label-secondary);font-size:14px;line-height:20px;overflow-wrap:anywhere}
-.dsh-qa-review-details p{margin:0;white-space:pre-wrap}
-.dsh-qa-review-details__result,.dsh-qa-review-details__issue{display:grid;gap:8px}
+.dsh-qa-review-details{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding-top:8px;color:var(--dsw-alias-label-secondary);font-size:14px;line-height:20px;overflow-wrap:anywhere}
+.dsh-qa-review-details>p,.dsh-qa-review-details__result>p,.dsh-qa-review-details__documents p{margin:0}
+.dsh-qa-review-details__result,.dsh-qa-review-details__issue{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .dsh-qa-review-details__verdict{display:flex;align-items:center;gap:8px;color:var(--dsw-alias-label-primary);font-size:16px;font-weight:600;line-height:24px}
 .dsh-qa-review-details__verdict .dsh-qa-review-icon{width:18px;height:18px}
-.dsh-qa-review-details__issues h3{margin:0 0 8px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:20px}
-.dsh-qa-review-details ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.dsh-qa-review-details__issues>h3{margin:0 0 8px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:20px}
+.dsh-qa-review-details__issues>ul,.dsh-qa-review-details__documents>ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .dsh-qa-review-details__issue{padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-3)}
-.dsh-qa-review-details strong{color:var(--dsw-alias-label-primary);white-space:pre-wrap}
-.dsh-qa-review-details__severity,.dsh-qa-review-details__fix strong{font-size:12px;line-height:16px;font-weight:600}
+.dsh-qa-review-details__fix>strong,.dsh-qa-review-details__documents strong{color:var(--dsw-alias-label-primary)}
+.dsh-qa-review-details__severity,.dsh-qa-review-details__fix>strong{font-size:12px;line-height:16px;font-weight:600}
 .dsh-qa-review-details__severity[data-severity=critical]{color:var(--dsw-alias-state-error-primary)}
-.dsh-qa-review-details__issues ul+p,.dsh-qa-review-details__documents[open] ul{margin-top:8px}
+.dsh-qa-review-details__issues>ul+p,.dsh-qa-review-details__documents[open]>ul{margin:8px 0 0}
 .dsh-qa-review-details__documents summary{cursor:pointer;color:var(--dsw-alias-label-primary)}
+.dsh-qa-review-details .dsh-qa-md{white-space:pre-line}
+.dsh-qa-review-details__claim .dsh-qa-md{font-weight:600}
+.dsh-qa-review-details .dsh-qa-md :not(pre)>code{display:inline;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .dsh-qa-message--system .dsh-qa-message__content{padding:7px 11px;border-radius:9px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
 .dsh-qa-message[data-status="info"] .dsh-qa-message__content{color:var(--dsh-qa-info)}
 .dsh-qa-message[data-status="error"] .dsh-qa-message__content{color:var(--dsh-qa-error)}

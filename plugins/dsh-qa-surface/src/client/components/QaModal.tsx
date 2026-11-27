@@ -53,9 +53,10 @@ export interface QaModalProps {
    * Panel size: `wide` fits prose that must not wrap mid-sentence,
    * `settings` the sectioned user-settings dialog, which needs both a
    * comfortable height and a two-column body, and `document` a file
-   * preview the reader expanded out of the rail.
+   * preview the reader expanded out of the rail. A `review` grows with the
+   * verdict and leaves more room for long findings.
    */
-  readonly size?: "default" | "wide" | "settings" | "document";
+  readonly size?: "default" | "wide" | "settings" | "document" | "review";
 }
 
 /**

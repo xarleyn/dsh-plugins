@@ -1,4 +1,5 @@
 import type { QaAnswerReview, QaAnswerReviewIssue } from "../../types.js";
+import { renderMarkdown } from "../markdown/render.js";
 import { QaReviewIcon, reviewCopy } from "./QaAnswerReviewStatus.js";
 import { QaModal } from "./QaModal.js";
 
@@ -7,6 +8,14 @@ const severityLabels: Record<QaAnswerReviewIssue["severity"], string> = {
   major: "Существенное",
   minor: "Незначительное",
 };
+
+function ReviewMarkdown({ text }: { readonly text: string }) {
+  return (
+    <div className="dsh-qa-md">
+      {renderMarkdown(text, { renderImage: (_src, alt) => alt })}
+    </div>
+  );
+}
 
 export function QaAnswerReviewDialog({
   review,
@@ -27,6 +36,7 @@ export function QaAnswerReviewDialog({
   return (
     <QaModal
       open
+      size="review"
       title="Заключение рецензента"
       closeLabel="Закрыть заключение рецензента"
       onClose={onClose}
@@ -37,7 +47,11 @@ export function QaAnswerReviewDialog({
             <QaReviewIcon status={status} />
             {label}
           </p>
-          <p>{details?.summary || description}</p>
+          {details?.summary ? (
+            <ReviewMarkdown text={details.summary} />
+          ) : (
+            <p>{description}</p>
+          )}
         </div>
         {hasIssues && (
           <section className="dsh-qa-review-details__issues">
@@ -53,12 +67,16 @@ export function QaAnswerReviewDialog({
                     >
                       {severityLabels[severity]}
                     </span>
-                    {claim && <strong>{claim}</strong>}
-                    {problem && <p>{problem}</p>}
+                    {claim && (
+                      <div className="dsh-qa-review-details__claim">
+                        <ReviewMarkdown text={claim} />
+                      </div>
+                    )}
+                    {problem && <ReviewMarkdown text={problem} />}
                     {requiredFix && requiredFix !== claim && (
                       <div className="dsh-qa-review-details__fix">
                         <strong>Что исправить</strong>
-                        <p>{requiredFix}</p>
+                        <ReviewMarkdown text={requiredFix} />
                       </div>
                     )}
                   </li>
