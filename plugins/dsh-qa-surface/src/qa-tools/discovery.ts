@@ -7,6 +7,7 @@ import {
   discoveryFamily,
   FIND_TOOLS,
   searchTools,
+  skillRouteHint,
 } from "./find-tools.js";
 
 type Mode = "observe" | "search";
@@ -38,6 +39,14 @@ export class QaToolDiscovery {
           this.unmasked(() => {
             if (!this.ready || this.disposed)
               throw new Error("Tool discovery is unavailable.");
+            const skillHint = skillRouteHint(args.query);
+            if (skillHint)
+              return JSON.stringify({
+                status: "no_matches",
+                matches: [],
+                nextOffset: null,
+                hint: skillHint,
+              });
             const candidates = this.candidates();
             const page = searchTools(candidates, args);
             if (!args.browse)

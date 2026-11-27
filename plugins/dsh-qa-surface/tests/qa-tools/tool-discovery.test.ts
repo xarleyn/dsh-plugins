@@ -371,6 +371,26 @@ it("cannot discover an unactivated grant and opens only the successful skill's r
   expect((await t.call(skillOnly, {}, next.toolSet)).isError).toBe(false);
 });
 
+it.each([
+  ["jira get issue by key", "search-jira"],
+  ["jira issue task status assignee", "search-jira"],
+  ["история правок в Конфлюенсе", "search-confluence"],
+])("routes %s to its skill without opening catalog tools", async (query, skill) => {
+  const t = await setup("search");
+  await t.attest();
+  const first = await t.step();
+  const result = await t.call(FIND_TOOLS, { query }, first.toolSet);
+  expect(result.isError).toBe(false);
+  expect(result.content[0]).toMatchObject({
+    text: expect.stringContaining(`skill({\\"name\\":\\"${skill}\\"})`),
+  });
+  expect(result.content[0]).toMatchObject({
+    text: expect.stringContaining('"matches":[]'),
+  });
+  expect((await t.step()).names).toEqual(first.names);
+  expect(t.calls).toEqual([]);
+});
+
 it("restores only previously opened allowed names, leaving older ordinary chats unchanged", async () => {
   const restored = await setup("search", [
     FIND_TOOLS,

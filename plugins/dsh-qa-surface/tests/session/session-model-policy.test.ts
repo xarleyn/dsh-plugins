@@ -6,7 +6,10 @@ import {
   reconcileSessionModelPolicy,
   sessionModelSelection,
 } from "../../src/session-model.js";
-import { resolveModelPolicy } from "../../src/access/model-policy.js";
+import {
+  resolveModelPolicy,
+  withAllowedModels,
+} from "../../src/access/model-policy.js";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 
 /**
@@ -15,8 +18,14 @@ import type { Agent } from "@deepseek-ai/dsh-agent";
  */
 function stand(pair: { provider: string; model: string }) {
   const selected: Record<string, unknown>[] = [];
+  const model: Pick<Agent["model"], "select"> = {
+    select: (selection) => {
+      selected.push({ ...selection });
+    },
+  };
   const logged: Record<string, unknown>[] = [];
   const ctx = {
+    llm: { resolveCallConfig: async (selection: unknown) => selection },
     sessionController: {
       modelCatalog: async () => ({
         groups: [
@@ -40,7 +49,7 @@ function stand(pair: { provider: string; model: string }) {
     error() {},
     close() {},
   } as unknown as PluginLogger;
-  return { ctx, logger, selected, logged };
+  return { ctx, logger, model, selected, logged };
 }
 
 describe("opening a chat on its policy's pair", () => {
@@ -71,13 +80,52 @@ describe("opening a chat on its policy's pair", () => {
         {
           status: "idle",
           options: old,
+          model: fake.model,
           runMaintenance: (task) => task(new AbortController().signal),
         },
         rules,
         fake.logger,
       ),
     ).toBe(true);
-    expect(fake.selected).toEqual([{ sessionId: "session-1", ...next }]);
+    expect(fake.selected).toEqual([next]);
+  });
+
+  it("migrates a granted alternative without selecting the account default", async () => {
+    const old = { provider: "local", model: "old-model" };
+    const next = { provider: "local", model: "new-model" };
+    const account = { provider: "other", model: "account-default" };
+    const rules = [{ from: old, to: next }];
+    const fake = stand(next);
+    const policy = resolveModelPolicy({ account }, rules);
+    const current = {
+      status: "idle",
+      options: old,
+      model: fake.model,
+      runMaintenance: <T>(task: (signal: AbortSignal) => Promise<T>) =>
+        task(new AbortController().signal),
+    };
+    const id = "session-1" as never;
+    expect(
+      await reconcileSessionModelPolicy(
+        fake.ctx,
+        id,
+        policy,
+        current,
+        rules,
+        fake.logger,
+      ),
+    ).toBe(false);
+    expect(
+      await reconcileSessionModelPolicy(
+        fake.ctx,
+        id,
+        withAllowedModels(policy, [old], rules),
+        current,
+        rules,
+        fake.logger,
+      ),
+    ).toBe(true);
+    expect(fake.selected).toEqual([next]);
   });
   it("leaves running sessions and unrelated model choices unchanged", async () => {
     const old = { provider: "local", model: "old-model" };
@@ -99,6 +147,7 @@ describe("opening a chat on its policy's pair", () => {
           policy,
           {
             ...current,
+            model: fake.model,
             runMaintenance: (task) => task(new AbortController().signal),
           },
           rules,

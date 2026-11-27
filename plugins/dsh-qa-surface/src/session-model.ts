@@ -1,12 +1,12 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
+import { ReasoningEffortId } from "@deepseek-ai/dsh-llm";
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import type { PluginLogger } from "@yadsh/dsh-plugin-log";
 import {
   assertModelPairAvailable,
   projectModelCatalog,
   replaceModelPair,
-  modelPolicySatisfied,
   type ModelSelectionFacts,
   type QaSessionModelPolicy,
 } from "./access/model-policy.js";
@@ -77,7 +77,12 @@ export async function applySessionModelPolicy(
   return pair;
 }
 
-/** Migrate an idle owned chat only along an explicit redirect to its exact policy. */
+const pendingMigrations = new WeakMap<
+  Pick<Agent["model"], "select">,
+  Promise<void>
+>();
+
+/** Migrate an idle owned chat to the explicitly redirected, granted model. */
 export async function reconcileSessionModelPolicy(
   ctx: Context,
   sessionId: SessionId,
@@ -85,34 +90,62 @@ export async function reconcileSessionModelPolicy(
   current: {
     readonly status: string;
     readonly options: ModelSelectionFacts;
+    readonly model?: Pick<Agent["model"], "select">;
     readonly runMaintenance?: Agent["runMaintenance"];
   },
   replacements: readonly QaModelReplacement[],
   logger: PluginLogger,
 ): Promise<boolean> {
   const { provider, model } = current.options;
+  const modelStore = current.model;
   if (
     current.status !== "idle" ||
     current.runMaintenance === undefined ||
-    policy.pair === undefined ||
+    modelStore === undefined ||
     provider === undefined ||
-    model === undefined ||
-    modelPolicySatisfied(policy, current.options)
+    model === undefined
   )
     return false;
   const old = { provider, model };
   const redirected = replaceModelPair(old, replacements);
-  if (
-    redirected === old ||
-    redirected === undefined ||
-    redirected.provider !== policy.pair.provider ||
-    redirected.model !== policy.pair.model
-  )
-    return false;
-  await current.runMaintenance(async (signal) => {
+  if (redirected === old || redirected === undefined) return false;
+
+  const granted = [policy.pair, ...(policy.allowedModels ?? [])].find(
+    (pair) =>
+      pair?.provider === redirected.provider && pair.model === redirected.model,
+  );
+  if (granted === undefined) return false;
+
+  const pending = pendingMigrations.get(modelStore);
+  if (pending !== undefined) {
+    await pending;
+    return true;
+  }
+
+  const effort = granted.reasoningEffort ?? redirected.reasoningEffort;
+  const selection = {
+    provider: redirected.provider,
+    model: redirected.model,
+    ...(effort === undefined
+      ? {}
+      : { reasoningEffort: ReasoningEffortId(effort) }),
+  };
+  const migration = current.runMaintenance(async (signal) => {
     signal.throwIfAborted();
-    await applySessionModelPolicy(ctx, sessionId, policy, logger);
+    assertModelPairAvailable(
+      selection,
+      projectModelCatalog(await ctx.sessionController.modelCatalog()),
+    );
+    await ctx.llm.resolveCallConfig(selection);
+    signal.throwIfAborted();
+    modelStore.select(selection);
   });
+  pendingMigrations.set(modelStore, migration);
+  try {
+    await migration;
+  } finally {
+    pendingMigrations.delete(modelStore);
+  }
   logger.info("session.model-migrated", {
     sessionId: String(sessionId),
     fromProvider: provider,

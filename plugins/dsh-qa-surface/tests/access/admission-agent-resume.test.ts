@@ -26,6 +26,7 @@ function world(
     allow?: readonly string[];
     /** The Host's words for an identity subagent routing owns. */
     routed?: string;
+    migrate?: { enforceFixedModel: boolean };
   } = {},
 ) {
   const workspace = mkdtempSync(path.join(tmpdir(), "qa-resume-"));
@@ -36,9 +37,27 @@ function world(
     eventAt: () => undefined,
   };
   const restricted: string[][] = [];
+  const oldModel = { provider: "local", model: "old" };
+  const newModel = { provider: "local", model: "new" };
+  let selected = oldModel;
+  const selections: (typeof newModel)[] = [];
   const agent = {
     session,
     options: {},
+    status: "idle",
+    ...(options.migrate === undefined
+      ? {}
+      : {
+          model: {
+            current: () => selected,
+            select: (pair: typeof newModel) => {
+              selected = pair;
+              selections.push(pair);
+            },
+          },
+          runMaintenance: <T>(job: (signal: AbortSignal) => Promise<T>) =>
+            job(new AbortController().signal),
+        }),
     ctx: {
       on: () => () => undefined,
       tools: {
@@ -70,7 +89,11 @@ function world(
   const context = {
     on: () => () => undefined,
     agents: { get: () => (options.live === true ? agent : undefined) },
+    llm: { resolveCallConfig: async (selection: unknown) => selection },
     sessionController: {
+      modelCatalog: async () => ({
+        groups: [{ id: newModel.provider, models: [{ id: newModel.model }] }],
+      }),
       resolveAgent: async () => {
         resolved.count += 1;
         if (options.routed !== undefined) {
@@ -101,8 +124,19 @@ function world(
     context as never,
     () =>
       resolveConfig({
-        session: { workspaceId: "workspace-1" },
-        lockdown: { toolPolicy: { allow: [...(options.allow ?? ["read"])] } },
+        session: {
+          workspaceId: "workspace-1",
+          ...(options.migrate === undefined
+            ? {}
+            : {
+                ...newModel,
+                modelReplacements: [{ from: oldModel, to: newModel }],
+              }),
+        },
+        lockdown: {
+          toolPolicy: { allow: [...(options.allow ?? ["read"])] },
+          ...(options.migrate ?? {}),
+        },
         sources:
           options.sources === true
             ? {
@@ -149,10 +183,29 @@ function world(
             }),
           }) as never,
   );
-  return { admission, restricted, resolved, logged, levels };
+  return { admission, restricted, resolved, logged, levels, selections };
 }
 
 describe("agent materialization in policy admission", () => {
+  it.each([false, true])(
+    "replaces the retired model when reopening a chat with a fixed model of %s",
+    async (enforceFixedModel) => {
+      const { admission, selections } = world({
+        migrate: { enforceFixedModel },
+      });
+      try {
+        const proofs = await Promise.all([
+          admission.secureSession("token", "session-cold"),
+          admission.secureSession("token", "session-cold"),
+        ]);
+        expect(proofs.map((proof) => proof.modelMatches)).toEqual([true, true]);
+        expect(selections).toEqual([{ provider: "local", model: "new" }]);
+      } finally {
+        admission.dispose();
+      }
+    },
+  );
+
   it("resumes the agent of a session the Host has not materialized", async () => {
     const { admission, restricted, resolved } = world();
     const proof = await admission.secureSession("token", "session-cold");

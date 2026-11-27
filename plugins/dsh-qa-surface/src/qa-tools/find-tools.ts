@@ -28,6 +28,24 @@ interface Query {
 const words = (text: string): string[] =>
   text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+export function skillRouteHint(query: string | undefined): string | undefined {
+  const tokens = words(query ?? "");
+  if (tokens.some((token) => discoveryFamily(token) !== undefined))
+    return undefined;
+  const routes = [
+    { name: "jira", aliases: /^(?:jira|джир[ауыое])$/u },
+    { name: "confluence", aliases: /^(?:confluence|конфл[ую]енс[а-я]*)$/u },
+  ].filter((route) => tokens.some((token) => route.aliases.test(token)));
+  return routes.length
+    ? routes
+        .map(
+          ({ name }) =>
+            `For ${name === "jira" ? "Jira" : "Confluence"}, use the matching callable ${name}_* tool directly. If it is not in the current tool list, load the advertised skill with skill({"name":"search-${name}"}) and check the tools on the next step.`,
+        )
+        .join(" ")
+    : undefined;
+}
+
 /** One bounded page. Browse never reveals tools; exact names do not fall back to fuzzy matches. */
 export function searchTools(entries: readonly Entry[], args: Query) {
   const query = (args.query ?? "").trim().toLowerCase();

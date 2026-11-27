@@ -631,7 +631,7 @@ export class QaPolicyAdmission {
         config.session.cwd !== null &&
         cwdMatches(agent.session.header.cwd, config.session.cwd));
 
-    let options = sessionModelSelection(agent);
+    const options = sessionModelSelection(agent);
     // The pair this chat belongs to is its own policy's, not the deployment's:
     // a role served by another model is admitted on that model, while the
     // switch still refuses a chat that moved outside its policy.
@@ -641,10 +641,10 @@ export class QaPolicyAdmission {
         { deployment: deploymentModelPair(config.session) },
         config.session.modelReplacements,
       );
-    let modelMatches =
-      !lockdown.enforceFixedModel || modelPolicySatisfied(modelPolicy, options);
-
     if (!agentPresetMatches || !workspaceMatches) {
+      const modelMatches =
+        !lockdown.enforceFixedModel ||
+        modelPolicySatisfied(modelPolicy, options);
       throw new QaAttestationError(
         "composition-mismatch",
         `composition mismatch: agent=${agentPresetMatches} workspace=${workspaceMatches} model=${modelMatches}`,
@@ -672,8 +672,9 @@ export class QaPolicyAdmission {
       );
     }
 
-    if (
-      !modelMatches &&
+    // Explicit model retirements apply even when QA allows chat-local selection.
+    const migrated =
+      config.session.modelReplacements.length > 0 &&
       (await reconcileSessionModelPolicy(
         this.ctx,
         SessionId(sessionId),
@@ -681,15 +682,18 @@ export class QaPolicyAdmission {
         {
           status: agent.status,
           options,
+          model: agent.model,
           runMaintenance: agent.runMaintenance?.bind(agent),
         },
         config.session.modelReplacements,
         this.logger,
-      ))
-    ) {
-      options = sessionModelSelection(agent);
-      modelMatches = modelPolicySatisfied(modelPolicy, options);
-    }
+      ));
+    const modelMatches =
+      !lockdown.enforceFixedModel ||
+      modelPolicySatisfied(
+        modelPolicy,
+        migrated ? sessionModelSelection(agent) : options,
+      );
     if (!modelMatches)
       throw new QaAttestationError(
         "composition-mismatch",
