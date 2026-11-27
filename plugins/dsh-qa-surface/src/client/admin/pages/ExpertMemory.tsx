@@ -17,6 +17,7 @@ import {
 } from "../shared.js";
 
 const PAGE_SIZE = 25;
+type EditorMode = "edit" | "publish";
 
 /** Tags cross the wire as a list; an operator edits them as one line. */
 function parseTags(value: string): string[] {
@@ -57,7 +58,7 @@ export function AdminExpertMemory(props: {
   const [selected, setSelected] = useState<ReadonlySet<string>>(
     () => new Set<string>(),
   );
-  const [editing, setEditing] = useState<string>();
+  const [editor, setEditor] = useState<{ key: string; mode: EditorMode }>();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -86,6 +87,8 @@ export function AdminExpertMemory(props: {
   }, [available, namespace]);
   const scope = available.find((entry) => entry.namespace === active);
   const writable = canManage && scope?.access === "read-write";
+  const publishTo = writable ? scope.publishTo : undefined;
+  const reloadScopes = scopes.reload;
 
   const load = useCallback(
     async (from: number, append: boolean) => {
@@ -130,7 +133,7 @@ export function AdminExpertMemory(props: {
   // the ticks no longer name what the operator saw.
   useEffect(() => {
     setSelected(new Set<string>());
-    setEditing(undefined);
+    setEditor(undefined);
     setNotice(undefined);
   }, [active, query]);
 
@@ -169,11 +172,35 @@ export function AdminExpertMemory(props: {
             tags,
           });
           if (result.ok) return undefined;
-          setEditing(undefined);
+          setEditor(undefined);
           return adminErrorMessage(result.error);
         },
       ),
     [api, token, active, mutate],
+  );
+
+  const publish = useCallback(
+    (record: QaExpertMemoryRecord, text: string, tags: readonly string[]) =>
+      mutate(
+        () => "Запись доступна в общей памяти эксперта.",
+        async () => {
+          const result = await api.publishMemory(
+            token,
+            record.namespace,
+            record.key,
+            {
+              text,
+              tags,
+              expectedUpdatedAt: record.updatedAt,
+            },
+          );
+          if (!result.ok) return adminErrorMessage(result.error);
+          setEditor(undefined);
+          await reloadScopes();
+          return undefined;
+        },
+      ),
+    [api, token, mutate, reloadScopes],
   );
 
   const forget = useCallback(
@@ -295,6 +322,7 @@ export function AdminExpertMemory(props: {
               <select
                 data-testid="qa-admin-memory-expert"
                 value={active}
+                disabled={busy}
                 onChange={(event) => setNamespace(event.currentTarget.value)}
               >
                 {available.map((entry) => (
@@ -313,6 +341,7 @@ export function AdminExpertMemory(props: {
                 type="search"
                 data-testid="qa-admin-memory-search"
                 value={query}
+                disabled={busy}
                 placeholder="Текст, ключ или тег"
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
@@ -390,12 +419,19 @@ export function AdminExpertMemory(props: {
               <tbody>
                 {rows.map((record) => (
                   <MemoryRow
-                    key={record.key}
+                    key={`${record.namespace}:${record.key}`}
                     record={record}
                     writable={writable}
+                    publishTo={
+                      record.namespace === active ? publishTo : undefined
+                    }
                     busy={busy}
                     selected={selected.has(record.key)}
-                    editing={editing === record.key}
+                    mode={
+                      record.namespace === active && editor?.key === record.key
+                        ? editor.mode
+                        : undefined
+                    }
                     onSelect={(on) =>
                       setSelected((current) => {
                         const next = new Set(current);
@@ -404,12 +440,13 @@ export function AdminExpertMemory(props: {
                         return next;
                       })
                     }
-                    onEdit={() => setEditing(record.key)}
-                    onCancel={() => setEditing(undefined)}
+                    onOpen={(mode) => setEditor({ key: record.key, mode })}
+                    onCancel={() => setEditor(undefined)}
                     onSave={(text, tags) => {
-                      setEditing(undefined);
+                      setEditor(undefined);
                       void save(record.key, text, tags);
                     }}
+                    onPublish={(text, tags) => void publish(record, text, tags)}
                     onDelete={() => {
                       if (
                         !window.confirm(
@@ -448,16 +485,18 @@ export function AdminExpertMemory(props: {
 function MemoryRow(props: {
   readonly record: QaExpertMemoryRecord;
   readonly writable: boolean;
+  readonly publishTo: string | undefined;
   readonly busy: boolean;
   readonly selected: boolean;
-  readonly editing: boolean;
+  readonly mode: EditorMode | undefined;
   readonly onSelect: (on: boolean) => void;
-  readonly onEdit: () => void;
+  readonly onOpen: (mode: EditorMode) => void;
   readonly onCancel: () => void;
   readonly onSave: (text: string, tags: readonly string[]) => void;
+  readonly onPublish: (text: string, tags: readonly string[]) => void;
   readonly onDelete: () => void;
 }) {
-  const { record } = props;
+  const { record, mode } = props;
   const [text, setText] = useState(record.text);
   const [tags, setTags] = useState(record.tags.join(", "));
   // The row shows what the store holds. When a reload brings a newer version of
@@ -469,8 +508,14 @@ function MemoryRow(props: {
     setText(record.text);
     setTags(record.tags.join(", "));
   }
-  const unchanged =
-    text === record.text && tags.trim() === record.tags.join(", ").trim();
+  const originalTags = record.tags.join(", ");
+  const unchanged = text === record.text && tags === originalTags;
+  const editedTags = tags === originalTags ? record.tags : parseTags(tags);
+  const publishing = mode === "publish";
+  const resetDraft = () => {
+    setText(record.text);
+    setTags(originalTags);
+  };
 
   return (
     <tr data-testid="qa-admin-memory-row">
@@ -481,7 +526,7 @@ function MemoryRow(props: {
             aria-label={`Выбрать запись ${record.key}`}
             data-testid="qa-admin-memory-select"
             checked={props.selected}
-            disabled={props.editing}
+            disabled={mode !== undefined || props.busy}
             onChange={(event) => props.onSelect(event.currentTarget.checked)}
           />
         </td>
@@ -498,15 +543,23 @@ function MemoryRow(props: {
         )}
       </td>
       <td>
-        {props.editing ? (
+        {mode !== undefined ? (
           <div
             className="dsh-qa-admin__memory-editor"
             data-testid="qa-admin-memory-editor"
           >
+            {publishing ? (
+              <p className="dsh-qa-admin__panel-note">
+                Эту копию смогут читать все пользователи эксперта (
+                {props.publishTo}). Проверьте текст и теги, удалите из них
+                личные сведения.
+              </p>
+            ) : null}
             <textarea
               aria-label={`Текст записи ${record.key}`}
               data-testid="qa-admin-memory-text-input"
               rows={5}
+              disabled={props.busy}
               value={text}
               onChange={(event) => setText(event.currentTarget.value)}
             />
@@ -515,6 +568,7 @@ function MemoryRow(props: {
               aria-label={`Теги записи ${record.key}`}
               data-testid="qa-admin-memory-tag-input"
               placeholder="теги, через запятую"
+              disabled={props.busy}
               value={tags}
               onChange={(event) => setTags(event.currentTarget.value)}
             />
@@ -524,19 +578,28 @@ function MemoryRow(props: {
             >
               <button
                 type="button"
-                data-testid="qa-admin-memory-save"
-                disabled={props.busy || unchanged || text.trim() === ""}
-                onClick={() => props.onSave(text, parseTags(tags))}
+                data-testid={
+                  publishing
+                    ? "qa-admin-memory-publish-confirm"
+                    : "qa-admin-memory-save"
+                }
+                disabled={
+                  props.busy || (!publishing && unchanged) || text.trim() === ""
+                }
+                onClick={() =>
+                  publishing
+                    ? props.onPublish(text, editedTags)
+                    : props.onSave(text, editedTags)
+                }
               >
-                Сохранить
+                {publishing ? "Опубликовать для всех" : "Сохранить"}
               </button>
               <button
                 type="button"
                 data-testid="qa-admin-memory-cancel"
                 disabled={props.busy}
                 onClick={() => {
-                  setText(record.text);
-                  setTags(record.tags.join(", "));
+                  resetDraft();
                   props.onCancel();
                 }}
               >
@@ -559,21 +622,37 @@ function MemoryRow(props: {
             className="dsh-qa-admin__actions"
             data-testid="qa-admin-memory-row-actions"
           >
-            {props.editing ? null : (
+            {mode === undefined ? (
               <button
                 type="button"
                 data-testid="qa-admin-memory-edit"
                 disabled={props.busy}
-                onClick={props.onEdit}
+                onClick={() => {
+                  resetDraft();
+                  props.onOpen("edit");
+                }}
               >
                 Править
               </button>
-            )}
+            ) : null}
+            {mode === undefined && props.publishTo !== undefined ? (
+              <button
+                type="button"
+                data-testid="qa-admin-memory-publish"
+                disabled={props.busy}
+                onClick={() => {
+                  resetDraft();
+                  props.onOpen("publish");
+                }}
+              >
+                В общую память
+              </button>
+            ) : null}
             <button
               type="button"
               data-testid="qa-admin-memory-delete"
               className="dsh-qa-admin__danger"
-              disabled={props.busy || props.editing}
+              disabled={props.busy || mode !== undefined}
               onClick={props.onDelete}
             >
               Удалить

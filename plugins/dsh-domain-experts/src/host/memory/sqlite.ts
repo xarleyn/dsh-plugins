@@ -267,6 +267,25 @@ export function createSqliteMemoryProvider(
       });
     },
 
+    async createIfMissing(namespace, key, text, tags) {
+      const normalizedNamespace = normalizeNamespace(namespace);
+      return store.transaction(() => {
+        const existing = rowOf(normalizedNamespace, key.trim());
+        if (existing !== undefined) {
+          return { record: restore(existing), created: false };
+        }
+        return {
+          record: writeRecord(undefined, {
+            namespace: normalizedNamespace,
+            key,
+            text,
+            tags,
+          }),
+          created: true,
+        };
+      });
+    },
+
     async replace(
       namespace: string,
       key: string,

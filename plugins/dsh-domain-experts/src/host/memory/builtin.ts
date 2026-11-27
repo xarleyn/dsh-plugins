@@ -35,6 +35,7 @@ export function createBuiltinMemoryProvider(
   table: MemoryTable,
   now: () => number = Date.now,
 ): DomainMemoryProvider {
+  const creates = new Map<string, Promise<MemoryRecord>>();
   const recordsIn = (namespace: string): readonly MemoryRecord[] => {
     const prefix = `${namespace}${SEPARATOR}`;
     const out: MemoryRecord[] = [];
@@ -96,6 +97,31 @@ export function createBuiltinMemoryProvider(
       );
       await table.put(storageKey, record);
       return record;
+    },
+
+    async createIfMissing(namespace, key, text, tags) {
+      const normalizedNamespace = normalizeNamespace(namespace);
+      const storageKey = memoryKeyOf(normalizedNamespace, key.trim());
+      const pending = creates.get(storageKey);
+      if (pending !== undefined) {
+        return { record: await pending, created: false };
+      }
+      const existing = table.get(storageKey);
+      if (existing !== undefined) {
+        return { record: existing, created: false };
+      }
+      const record = buildMemoryRecord(
+        { namespace: normalizedNamespace, key, text, tags },
+        undefined,
+        now(),
+      );
+      const write = table.put(storageKey, record).then(() => record);
+      creates.set(storageKey, write);
+      try {
+        return { record: await write, created: true };
+      } finally {
+        creates.delete(storageKey);
+      }
     },
 
     async replace(

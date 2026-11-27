@@ -50,6 +50,15 @@ export function adminErrorMessage(error: unknown): string {
   if (/reason: memory-record-unknown/u.test(message)) {
     return "Этой записи уже нет — кто-то изменил память домена, пока страница была открыта. Обновите список.";
   }
+  if (/reason: memory-record-stale/u.test(message)) {
+    return "Личная запись изменилась. Обновите список и проверьте новую версию.";
+  }
+  if (/reason: memory-already-published/u.test(message)) {
+    return "В общей памяти уже есть другая версия этой записи. Откройте общую память, чтобы её исправить.";
+  }
+  if (/reason: memory-publish-unavailable/u.test(message)) {
+    return "Текущая версия плагина или хранилище не поддерживает публикацию.";
+  }
   if (/reason: invalid-memory/u.test(message)) {
     return "Плагин доменов отклонил правку.";
   }

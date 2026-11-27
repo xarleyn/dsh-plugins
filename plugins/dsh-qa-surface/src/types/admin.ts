@@ -36,6 +36,7 @@ export type QaAdminAuditAction =
   | "skill.deleted"
   /** An operator rewrote a line an expert had remembered. */
   | "memory.corrected"
+  | "memory.published"
   /** One or several remembered lines were deleted; the count is in the target. */
   | "memory.deleted"
   /** A whole namespace was emptied. */

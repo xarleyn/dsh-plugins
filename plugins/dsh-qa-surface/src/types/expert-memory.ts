@@ -10,6 +10,7 @@ export interface QaExpertMemoryScope {
   readonly namespace: string;
   readonly access: "read-write" | "read-only";
   readonly records: number;
+  readonly publishTo?: string;
 }
 
 /** One line an expert recorded. */
@@ -34,4 +35,9 @@ export interface QaExpertMemoryPage {
 export interface QaExpertMemoryDraft {
   readonly text: string;
   readonly tags: readonly string[];
+}
+
+/** The reviewed copy and the source revision shown in the editor. */
+export interface QaExpertMemoryPublicationDraft extends QaExpertMemoryDraft {
+  readonly expectedUpdatedAt: number;
 }

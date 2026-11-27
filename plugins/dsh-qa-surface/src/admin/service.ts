@@ -37,6 +37,7 @@ import type {
   QaConversationSummary,
   QaExpertMemoryDraft,
   QaExpertMemoryPage,
+  QaExpertMemoryPublicationDraft,
   QaExpertMemoryRecord,
   QaExpertMemoryScope,
   QaFeedbackHarvestEntry,
@@ -2260,6 +2261,42 @@ export class QaAdminService {
       namespace,
       key,
     });
+    return record;
+  }
+
+  /** Publish the approved draft under the administrator's identity. */
+  async publishMemory(
+    token: string,
+    namespace: string,
+    key: string,
+    draft: QaExpertMemoryPublicationDraft,
+  ): Promise<QaExpertMemoryRecord> {
+    const { actor } = this.require(token, "memory.manage");
+    const { record, created } = await this.memoryCall("publish", (admin) => {
+      if (admin.publish === undefined) {
+        throw new QaAccountsError(
+          "memory-publish-unavailable",
+          "the domain-experts plugin does not support publication",
+        );
+      }
+      return admin.publish({
+        namespace,
+        key,
+        text: draft.text,
+        tags: draft.tags,
+        expectedUpdatedAt: draft.expectedUpdatedAt,
+      });
+    });
+    if (created) {
+      this.options.quality().appendAudit({
+        actorId: actor.id,
+        action: "memory.published",
+        targetType: "expert-memory",
+        targetId: `${record.namespace}/${record.key}`,
+        before: { namespace, key, updatedAt: draft.expectedUpdatedAt },
+        after: this.memoryImage(record),
+      });
+    }
     return record;
   }
 

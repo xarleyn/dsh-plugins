@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createMemoryAdmin } from "../src/host/memory/admin.js";
 import { createBuiltinMemoryProvider } from "../src/host/memory/builtin.js";
 import { createSqliteMemoryProvider } from "../src/host/memory/sqlite.js";
+import { memoryEntries, readableNamespaces } from "../src/host/resolver.js";
 import {
   domainOf,
   fixedClock,
@@ -148,6 +149,93 @@ describe.each(["builtin", "sqlite"] as const)(
       expect((await provider.inspect(sibling))[0]?.text).toBe(
         "Batch cutoff is 16:00.",
       );
+    });
+
+    it("publishes the reviewed copy once and recalls it from another account", async () => {
+      const { admin, provider } = storeOf(backend);
+      const namespace = "custom/payments/u/account-a";
+      const key = "private-cutoff";
+      const original = await provider.remember(
+        namespace,
+        key,
+        "Settlement details observed under this account.",
+        ["private"],
+      );
+      expect(await admin.scopes()).toContainEqual(
+        expect.objectContaining({ namespace, publishTo: "custom/payments" }),
+      );
+      const draft = {
+        namespace,
+        key,
+        expectedUpdatedAt: original.updatedAt,
+        text: "The settlement cutoff is 14:00.",
+        tags: ["batch"],
+      };
+      const copies = await Promise.all([
+        admin.publish(draft),
+        admin.publish(draft),
+      ]);
+      expect(copies.map((copy) => copy.created).sort()).toEqual([false, true]);
+      const [published] = await provider.inspect("custom/payments");
+      expect(published).toMatchObject({ text: draft.text, tags: draft.tags });
+      expect(published?.key).not.toContain(key);
+      expect(await provider.inspect(namespace)).toEqual([original]);
+      const anotherAccount = readableNamespaces(
+        memoryEntries(
+          domainOf("payments", {
+            memory: { namespace: "custom/payments", sharedReadOnly: [] },
+          }),
+          { mode: "per-user", userId: "account-b" },
+        ),
+      );
+      expect(
+        await provider.retrieve({
+          namespaces: anotherAccount,
+          query: "settlement",
+          limit: 10,
+        }),
+      ).toEqual([published]);
+      await expect(
+        admin.publish({ ...draft, text: "A different approved finding." }),
+      ).rejects.toMatchObject({
+        code: "MEMORY_ALREADY_PUBLISHED",
+      });
+      expect(await provider.inspect("custom/payments")).toEqual([published]);
+    });
+
+    it("refuses a stale or missing source and refuses non-account scopes", async () => {
+      const { admin, provider } = storeOf(backend);
+      const namespace = "custom/payments/u/account-a";
+      const stored = await provider.remember(
+        namespace,
+        "batch",
+        "The original finding.",
+      );
+      const draft = {
+        namespace,
+        key: stored.key,
+        text: "The reviewed finding.",
+        expectedUpdatedAt: stored.updatedAt,
+      };
+      await provider.remember(namespace, stored.key, "A newer finding.");
+      await expect(admin.publish(draft)).rejects.toMatchObject({
+        code: "MEMORY_RECORD_STALE",
+      });
+      await provider.forget(namespace, stored.key);
+      await expect(admin.publish(draft)).rejects.toMatchObject({
+        code: "MEMORY_RECORD_MISSING",
+      });
+      for (const denied of [
+        "custom/payments",
+        "shared/rules/u/account-a",
+        "domain/retired/u/account-a",
+        "custom/payments/u/account-a/extra",
+      ]) {
+        await expect(
+          admin.publish({ ...draft, namespace: denied }),
+        ).rejects.toMatchObject({ code: "MEMORY_SCOPE_DENIED" });
+      }
+      expect(await provider.inspect("custom/payments")).toEqual([]);
     });
 
     it("does not claim unrelated, disabled, shared or malformed account namespaces", async () => {

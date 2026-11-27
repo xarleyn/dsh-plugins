@@ -68,6 +68,7 @@ import type {
   QaConversationSummary,
   QaExpertMemoryDraft,
   QaExpertMemoryPage,
+  QaExpertMemoryPublicationDraft,
   QaExpertMemoryRecord,
   QaExpertMemoryScope,
   QaFeedbackQuery,
@@ -360,6 +361,12 @@ export interface QaAdminApi {
     namespace: string,
     key: string,
     draft: QaExpertMemoryDraft,
+  ): Promise<RemoteResult<QaExpertMemoryRecord>>;
+  publishMemory(
+    token: string,
+    namespace: string,
+    key: string,
+    draft: QaExpertMemoryPublicationDraft,
   ): Promise<RemoteResult<QaExpertMemoryRecord>>;
   forgetMemory(
     token: string,

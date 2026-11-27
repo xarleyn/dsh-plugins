@@ -408,6 +408,9 @@ export type DomainErrorCode =
   | "MEMORY_NOISE_REFUSED"
   /** Maintenance named a key that no longer holds a record. */
   | "MEMORY_RECORD_MISSING"
+  | "MEMORY_RECORD_STALE"
+  | "MEMORY_ALREADY_PUBLISHED"
+  | "MEMORY_PUBLISH_UNAVAILABLE"
   | "WORKER_UNAVAILABLE"
   | "DELEGATION_DENIED"
   | "DELEGATION_DEPTH_EXCEEDED"
@@ -645,6 +648,8 @@ export interface MemoryScopeView {
   readonly namespace: string;
   readonly access: "read-write" | "read-only";
   readonly records: number;
+  /** Common destination, present only on an eligible account namespace. */
+  readonly publishTo?: string;
 }
 
 /** A page of one namespace's records, plus how many the filter matched. */

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { QaAccountsError } from "../../src/accounts/store.js";
 import type { QaExpertMemoryAdmin } from "../../src/integration/expert-memory.js";
 import type { QaExpertMemoryScope } from "../../src/types.js";
@@ -25,6 +25,13 @@ const OTHER = {
   key: "refund-window",
   text: "Refunds run for ten days.",
   tags: [],
+};
+
+const PERSONAL_SCOPE = "domain/payments/u/account-a";
+const DRAFT = {
+  text: "Approved settlement cutoff is 14:00.",
+  tags: ["batch"],
+  expectedUpdatedAt: RECORD.updatedAt,
 };
 
 const SCOPES: readonly QaExpertMemoryScope[] = [
@@ -69,6 +76,8 @@ describe("admin expert memory gates", () => {
           tags: [],
         }),
       () => service.forgetMemory(alice.token, "domain/payments", ["cutoff"]),
+      () =>
+        service.publishMemory(alice.token, PERSONAL_SCOPE, RECORD.key, DRAFT),
       () => service.wipeMemory(alice.token, "domain/payments", null),
     ]) {
       const error = await refusal(call);
@@ -100,6 +109,13 @@ describe("admin expert memory gates", () => {
           tags: [],
         }),
       () => service.forgetMemory(reviewer.token, "domain/payments", ["cutoff"]),
+      () =>
+        service.publishMemory(
+          reviewer.token,
+          PERSONAL_SCOPE,
+          RECORD.key,
+          DRAFT,
+        ),
       () => service.wipeMemory(reviewer.token, "domain/payments", null),
     ]) {
       expect(await refusal(call).then((error) => error.reason)).toBe(
@@ -110,7 +126,9 @@ describe("admin expert memory gates", () => {
     // the memory plugin having checked anything.
     expect(
       memory.calls.filter((call) =>
-        ["correct", "remove", "removeMany", "wipe"].includes(call.method),
+        ["correct", "publish", "remove", "removeMany", "wipe"].includes(
+          call.method,
+        ),
       ),
     ).toEqual([]);
   }, 30_000);
@@ -135,6 +153,57 @@ describe("admin expert memory gates", () => {
 });
 
 describe("admin expert memory writes", () => {
+  it("audits a publication once with the approved text and the source address", async () => {
+    const record = { ...RECORD, key: "published-copy", text: DRAFT.text };
+    const publish = vi
+      .fn<NonNullable<QaExpertMemoryAdmin["publish"]>>()
+      .mockResolvedValueOnce({ record, created: true })
+      .mockResolvedValueOnce({ record, created: false });
+    const memory = { ...fakeExpertMemory(), publish };
+    const { service, admin, quality, reviewer } = harness({ memory });
+    expect(
+      await refusal(() =>
+        service.publishMemory(
+          reviewer.token,
+          PERSONAL_SCOPE,
+          RECORD.key,
+          DRAFT,
+        ),
+      ).then((error) => error.reason),
+    ).toBe("forbidden");
+    expect(publish).not.toHaveBeenCalled();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      expect(
+        await service.publishMemory(
+          admin.token,
+          PERSONAL_SCOPE,
+          RECORD.key,
+          DRAFT,
+        ),
+      ).toEqual(record);
+    }
+    expect(publish).toHaveBeenCalledWith({
+      namespace: PERSONAL_SCOPE,
+      key: RECORD.key,
+      ...DRAFT,
+    });
+    const events = quality
+      .auditEvents()
+      .filter((event) => event.action === "memory.published");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      actorId: admin.user.id,
+      targetType: "expert-memory",
+      targetId: "domain/payments/published-copy",
+    });
+    expect(JSON.parse(String(events[0]?.before))).toEqual({
+      namespace: PERSONAL_SCOPE,
+      key: RECORD.key,
+      updatedAt: RECORD.updatedAt,
+    });
+    expect(String(events[0]?.after)).toContain(DRAFT.text);
+  }, 30_000);
+
   it("corrects a record and audits both images of it", async () => {
     const { service, admin, quality, memory } = of();
     const corrected = await service.correctMemory(

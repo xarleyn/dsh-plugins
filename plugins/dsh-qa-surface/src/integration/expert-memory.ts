@@ -26,6 +26,14 @@ export interface QaExpertMemoryAdmin {
     readonly total: number;
   }>;
   correct(input: QaExpertMemoryRecordInput): Promise<QaExpertMemoryRecord>;
+  publish?(
+    input: QaExpertMemoryRecordInput & {
+      readonly expectedUpdatedAt: number;
+    },
+  ): Promise<{
+    readonly record: QaExpertMemoryRecord;
+    readonly created: boolean;
+  }>;
   remove(namespace: string, key: string): Promise<boolean>;
   removeMany(namespace: string, keys: readonly string[]): Promise<number>;
   wipe(namespace: string): Promise<number>;
@@ -59,7 +67,10 @@ export function expertMemoryReasonOf(
 ):
   | "forbidden"
   | "memory-record-unknown"
+  | "memory-record-stale"
+  | "memory-already-published"
   | "memory-unavailable"
+  | "memory-publish-unavailable"
   | "invalid-memory"
   | undefined {
   const code = errorCodeOf(error);
@@ -69,6 +80,12 @@ export function expertMemoryReasonOf(
       return "forbidden";
     case "MEMORY_RECORD_MISSING":
       return "memory-record-unknown";
+    case "MEMORY_RECORD_STALE":
+      return "memory-record-stale";
+    case "MEMORY_ALREADY_PUBLISHED":
+      return "memory-already-published";
+    case "MEMORY_PUBLISH_UNAVAILABLE":
+      return "memory-publish-unavailable";
     case "STORAGE_UNAVAILABLE":
     case "MEMORY_PROVIDER_MISSING":
       return "memory-unavailable";

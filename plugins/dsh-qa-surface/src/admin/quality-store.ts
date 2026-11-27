@@ -105,6 +105,7 @@ const AUDIT_ACTIONS: readonly QaAdminAuditAction[] = [
   "skill.updated",
   "skill.deleted",
   "memory.corrected",
+  "memory.published",
   "memory.deleted",
   "memory.wiped",
 ];

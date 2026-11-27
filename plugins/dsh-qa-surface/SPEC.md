@@ -3178,7 +3178,7 @@ the surface an operator actually has.
   it carries the identity and calls the host-plane `memoryAdmin` seam behind
   `QaAdminService.require`.
 - Remotes on `qaSurface`: `adminMemoryScopes`, `adminMemoryRecords`,
-  `adminMemoryCorrect`, `adminMemoryForget`, `adminMemoryWipe`.
+  `adminMemoryCorrect`, `adminMemoryPublish`, `adminMemoryForget`, `adminMemoryWipe`.
 - The plugin's refusals cross as reasons, never as messages:
   `MEMORY_SCOPE_DENIED` → `forbidden`, `MEMORY_RECORD_MISSING` →
   `memory-record-unknown`, `STORAGE_UNAVAILABLE`/`MEMORY_PROVIDER_MISSING` →
@@ -3202,6 +3202,13 @@ them. Audit rows `memory.corrected`, `memory.deleted`, `memory.wiped` carry the
 actor and the record image (`namespace`, `key`, `tags`, `updatedAt`, the head of
 the text); a bulk deletion records the keys and the count rather than copying
 every page it removed.
+
+A personal record offers «В общую память» to administrators when the memory
+backend supports publication. The inline editor shows who can read the copy and
+lets the administrator review its text and tags. The server derives the common
+namespace from the source and refuses a missing or stale source. The source stays
+in place. The first publication adds a `memory.published` audit event with the
+actor, source address and published record.
 
 ### 49.4 Verification
 

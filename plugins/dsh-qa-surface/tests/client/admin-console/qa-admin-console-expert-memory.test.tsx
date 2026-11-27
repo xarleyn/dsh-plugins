@@ -15,6 +15,7 @@ import { adminApi, renderConsole } from "./qa-admin-console.helpers.js";
  */
 
 const TOKEN = "token";
+const ACCOUNT_NAMESPACE = "domain/payments/u/account-a";
 
 /** The console mounts against a shared CI container; see the other page tests. */
 const MOUNT_TIMEOUT = { timeout: 15_000 } as const;
@@ -162,6 +163,72 @@ describe("admin console expert memory", () => {
       "",
       25,
       0,
+    );
+  });
+
+  it("publishes only the explicitly approved copy and reloads the scopes", async () => {
+    const source = { ...RECORDS[0]!, namespace: ACCOUNT_NAMESPACE };
+    const publishMemory = vi.fn(async () => ({
+      ok: true as const,
+      value: { ...source, namespace: "domain/payments", key: "published-copy" },
+    }));
+    const { api, memoryScopes } = rig(
+      [
+        { ...SCOPES[0]!, records: 0 },
+        {
+          ...SCOPES[0]!,
+          namespace: ACCOUNT_NAMESPACE,
+          records: 1,
+          publishTo: "domain/payments",
+        },
+      ],
+      [source],
+    );
+    renderConsole({ ...api, publishMemory }, "/qa/admin/memory");
+    const action = await screen.findByRole(
+      "button",
+      { name: "В общую память" },
+      MOUNT_TIMEOUT,
+    );
+    fireEvent.click(action);
+    expect(publishMemory).not.toHaveBeenCalled();
+    const editor = screen.getByTestId("qa-admin-memory-editor");
+    expect(editor.textContent).toContain("domain/payments");
+    fireEvent.change(
+      within(editor).getByRole("textbox", { name: "Текст записи cutoff" }),
+      {
+        target: { value: "Only the approved statement." },
+      },
+    );
+    fireEvent.change(
+      within(editor).getByRole("textbox", { name: "Теги записи cutoff" }),
+      {
+        target: { value: "approved" },
+      },
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Опубликовать для всех" }),
+    );
+    expect(
+      await screen.findByText(
+        "Запись доступна в общей памяти эксперта.",
+        {},
+        MOUNT_TIMEOUT,
+      ),
+    ).toBeTruthy();
+    expect(publishMemory).toHaveBeenCalledExactlyOnceWith(
+      TOKEN,
+      ACCOUNT_NAMESPACE,
+      source.key,
+      {
+        text: "Only the approved statement.",
+        tags: ["approved"],
+        expectedUpdatedAt: source.updatedAt,
+      },
+    );
+    expect(memoryScopes).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("qa-admin-memory-text").textContent).toBe(
+      source.text,
     );
   });
 

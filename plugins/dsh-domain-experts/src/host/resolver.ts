@@ -309,7 +309,7 @@ function hasFilesystemScope(definition: DomainDefinition): boolean {
 export function memoryEntries(
   definition: DomainDefinition,
   owner: MemoryOwner = DEPLOYMENT_MEMORY_OWNER,
-): readonly ResolvedMemoryEntry[] {
+): readonly [ResolvedMemoryEntry, ...ResolvedMemoryEntry[]] {
   const base =
     definition.memory.namespace.trim() === ""
       ? defaultMemoryNamespace(definition.id)
@@ -324,7 +324,7 @@ export function memoryEntries(
   const own =
     requested !== "" && isValidNamespace(requested) ? requested : base;
   const scoped = own !== base;
-  const entries: ResolvedMemoryEntry[] = [
+  const entries: [ResolvedMemoryEntry, ...ResolvedMemoryEntry[]] = [
     {
       namespace: own,
       access: "read-write",

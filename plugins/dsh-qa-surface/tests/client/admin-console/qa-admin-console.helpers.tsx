@@ -253,6 +253,7 @@ export function adminApi(overrides: Partial<QaAdminApi> = {}): QaAdminApi {
       value: { records: [], total: 0, offset: 0, limit: 25 },
     })),
     correctMemory: vi.fn(),
+    publishMemory: vi.fn(),
     forgetMemory: vi.fn(async () => ({ ok: true as const, value: 0 })),
     wipeMemory: vi.fn(async () => ({ ok: true as const, value: 0 })),
     ...overrides,

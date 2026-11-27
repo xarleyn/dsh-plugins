@@ -28,6 +28,13 @@ export interface DomainMemoryProvider {
     text: string,
     tags?: readonly string[],
   ): Promise<MemoryRecord>;
+  /** Atomically create a key or return the record that already owns it. */
+  createIfMissing?(
+    namespace: string,
+    key: string,
+    text: string,
+    tags: readonly string[],
+  ): Promise<{ readonly record: MemoryRecord; readonly created: boolean }>;
   /**
    * Rewrite the record one key already holds, or answer `undefined` when no
    * record carries it.

@@ -41,6 +41,9 @@ export type QaAccountsErrorReason =
   | "conversation-not-removable"
   /** The record an operator edited is no longer the one stored. */
   | "memory-record-unknown"
+  | "memory-record-stale"
+  | "memory-already-published"
+  | "memory-publish-unavailable"
   /** Expert memory is not reachable: no plugin composed it, or its store is down. */
   | "memory-unavailable"
   /** The Host refused the memory edit itself, not who asked for it. */

@@ -115,6 +115,7 @@ import type {
   QaConversationSummary,
   QaExpertMemoryDraft,
   QaExpertMemoryPage,
+  QaExpertMemoryPublicationDraft,
   QaExpertMemoryRecord,
   QaExpertMemoryScope,
   QaFeedbackHarvestEntry,
@@ -298,6 +299,12 @@ interface QaAdminRemote {
     namespace: string,
     key: string,
     draft: QaExpertMemoryDraft,
+  ): Promise<RemoteResult<QaExpertMemoryRecord>>;
+  adminMemoryPublish(
+    token: string,
+    namespace: string,
+    key: string,
+    draft: QaExpertMemoryPublicationDraft,
   ): Promise<RemoteResult<QaExpertMemoryRecord>>;
   adminMemoryForget(
     token: string,
@@ -829,6 +836,8 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
           ),
         correctMemory: (token, namespace, key, draft) =>
           policyRemote.adminMemoryCorrect(token, namespace, key, draft),
+        publishMemory: (token, namespace, key, draft) =>
+          policyRemote.adminMemoryPublish(token, namespace, key, draft),
         forgetMemory: (token, namespace, keys) =>
           policyRemote.adminMemoryForget(token, namespace, keys),
         wipeMemory: (token, namespace, expectedRecords) =>

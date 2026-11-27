@@ -187,6 +187,7 @@ import type {
   QaAdminSkillsView,
   QaExpertMemoryDraft,
   QaExpertMemoryPage,
+  QaExpertMemoryPublicationDraft,
   QaExpertMemoryRecord,
   QaExpertMemoryScope,
   QaSkillDocument,
@@ -1921,6 +1922,19 @@ export class QaSurface extends TypertRemoteService {
   ): Promise<QaExpertMemoryRecord> {
     return this.accountRemotes.runAsync(() =>
       this.admin.correctMemory(token, namespace, key, draft),
+    );
+  }
+
+  /** Copy one reviewed account note into its expert's common memory. */
+  @Remote("adminMemoryPublish")
+  adminMemoryPublish(
+    token: string,
+    namespace: string,
+    key: string,
+    draft: QaExpertMemoryPublicationDraft,
+  ): Promise<QaExpertMemoryRecord> {
+    return this.accountRemotes.runAsync(() =>
+      this.admin.publishMemory(token, namespace, key, draft),
     );
   }
 

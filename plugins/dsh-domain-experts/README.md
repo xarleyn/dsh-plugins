@@ -199,13 +199,18 @@ What an expert recorded is maintenance data, not a write-once log. The service
 exposes a host-plane seam for it — `ctx.domainExperts.memoryAdmin` — which lists
 every namespace the enabled experts declare, including existing per-account
 namespaces in the configured memory provider, searches one, corrects a record in
-place, and deletes one record, a named set, or a whole namespace. It is not a
+place, publishes a reviewed account note into its expert's common memory, and
+deletes one record, a named set, or a whole namespace. It is not a
 Remote: a browser must not hold an unauthenticated write endpoint over the store
 that feeds every expert's prompt, so the calling surface — the QA console in
 `@yadsh/dsh-qa-surface`, behind its own permission check — carries the identity.
 Writes reach only a namespace some enabled expert owns as its private one, a
 correction of a record that vanished meanwhile is refused instead of re-created,
 and an operator's edit is never filtered as a model's would be.
+Publication creates a separate record from the approved text and tags. The
+personal note stays in place. A repeated submission of the same draft resolves
+to the existing common record. The built-in and SQLite providers support
+publication.
 
 Domain definitions are **not** plugin configuration: they are durable records in
 the plugin's own storage domain, edited in the Domain Experts tab. That keeps an
