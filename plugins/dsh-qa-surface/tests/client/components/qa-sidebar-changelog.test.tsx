@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 import {
   QA_CHANGELOG,
   QA_VERSION,
-  QaChangelogModal,
   type QaChangelogEntry,
 } from "../../../src/client/components/QaChangelog.js";
+import { QaChangelogModal } from "../../../src/client/components/QaChangelogModal.js";
 import { QaSidebar } from "../../../src/client/components/QaSidebar.js";
 
 type ReleaseBump = "patch" | "minor" | "major";

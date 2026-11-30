@@ -1,6 +1,3 @@
-import { QaChangelogVersion } from "./QaChangelogVersion.js";
-import { QaModal } from "./QaModal.js";
-
 /**
  * The deployed plugin version and a curated end-user changelog. The module is
  * bundled into the self-contained client, so both are frozen at build time;
@@ -30,6 +27,17 @@ export const QA_CHANGELOG: readonly QaChangelogEntry[] = [
   {
     version: "0.23.6",
     days: [
+      {
+        date: "2026-11-30",
+        sections: [
+          {
+            title: "Рецензии и аудит чата",
+            items: [
+              "Новые заключения рецензента и все замечания сохраняются целиком. Рецензия и аудит чата открываются в окнах одного размера с прокруткой внутри.",
+            ],
+          },
+        ],
+      },
       {
         date: "2026-11-27",
         sections: [
@@ -1362,35 +1370,3 @@ export const QA_CHANGELOG: readonly QaChangelogEntry[] = [
     ],
   },
 ];
-
-/** Props of the {@link QaChangelogModal} dialog. */
-export interface QaChangelogModalProps {
-  readonly open: boolean;
-  readonly onClose: () => void;
-}
-
-/**
- * The version/changelog dialog opened from the sidebar footer. Rendering is
- * a no-op while closed; Escape and a backdrop click close it.
- */
-export function QaChangelogModal(props: QaChangelogModalProps) {
-  return (
-    <QaModal
-      open={props.open}
-      title="История версий"
-      closeLabel="Закрыть историю версий"
-      onClose={props.onClose}
-      // The entries are full sentences; the shared panel width strands one or
-      // two words on every second line.
-      wide
-    >
-      {QA_CHANGELOG.map((entry) => (
-        <QaChangelogVersion
-          key={entry.version}
-          entry={entry}
-          current={entry.version === QA_VERSION}
-        />
-      ))}
-    </QaModal>
-  );
-}

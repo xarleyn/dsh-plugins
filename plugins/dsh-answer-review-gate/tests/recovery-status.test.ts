@@ -145,17 +145,19 @@ describe("capture recovery and durable review status", () => {
     });
   });
 
-  it("records bounded findings only on the version returned for correction", async () => {
-    const summary = "The answer overstates the scope of the lock.";
+  it("records the complete findings only on the version returned for correction", async () => {
+    const summary = `${"The answer overstates the scope of the lock. ".repeat(60)}End of review.`;
+    const evidence = `${"Evidence ".repeat(500)}last source`;
+    const lastFix = "Specify the final exception to the lock scope.";
     const h = harness([
       {
         ...expertPass,
         summary,
-        followUps: Array.from({ length: 19 }, () => "Specify the lock scope."),
+        followUps: [...Array(18).fill("Specify the lock scope."), lastFix],
         findings: [
           {
             claim: "Global lock",
-            evidence: ["Evidence ".repeat(500)],
+            evidence: [evidence],
             confidence: "high",
           },
         ],
@@ -168,17 +170,18 @@ describe("capture recovery and durable review status", () => {
     expect(revise).toMatchObject({
       candidateSeq: 1,
       status: "revise",
-      details: { summary, omittedIssues: 4 },
+      details: { summary, omittedIssues: 0 },
     });
-    expect(revise?.details?.issues).toHaveLength(16);
+    expect(revise?.details?.issues).toHaveLength(20);
     expect(revise?.details?.issues[0]).toMatchObject({
       severity: "major",
       claim: "Global lock",
-      problem: expect.stringMatching(/^Reviewer objection.+…$/u),
+      problem: `Reviewer objection, evidence: ${evidence}`,
     });
     expect(revise?.details?.issues[1]?.requiredFix).toBe(
       "Specify the lock scope.",
     );
+    expect(revise?.details?.issues.at(-1)?.requiredFix).toBe(lastFix);
     const notice = reviewStatusNotice(revise!);
     expect(notice.source).toMatchObject({ receipt: revise });
     expect(JSON.stringify(notice.content)).not.toContain(summary);

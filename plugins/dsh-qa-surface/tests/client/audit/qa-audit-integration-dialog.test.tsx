@@ -33,6 +33,12 @@ describe("QaAuditDialog", () => {
     await waitFor(() => {
       expect(screen.getByText("Trajectory Review")).toBeDefined();
     });
+    expect(screen.getByTestId("qa-surface-modal-panel").classList).toContain(
+      "dsh-qa-modal__panel--report",
+    );
+    expect(
+      screen.getByRole("region", { name: "Содержимое аудита" }).tabIndex,
+    ).toBe(0);
 
     fireEvent.click(screen.getByRole("tab", { name: "Замечания" }));
     await waitFor(() => {

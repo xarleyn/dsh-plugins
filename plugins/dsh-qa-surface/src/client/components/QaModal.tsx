@@ -49,14 +49,16 @@ export interface QaModalProps {
   /** Actions pinned under the body; omit for a body-only dialog. */
   readonly footer?: ReactNode;
   readonly wide?: boolean;
+  /** Makes the scrolling body reachable by keyboard with this region name. */
+  readonly bodyLabel?: string;
   /**
    * Panel size: `wide` fits prose that must not wrap mid-sentence,
    * `settings` the sectioned user-settings dialog, which needs both a
    * comfortable height and a two-column body, and `document` a file
-   * preview the reader expanded out of the rail. A `review` grows with the
-   * verdict and leaves more room for long findings.
+   * preview the reader expanded out of the rail. A `report` gives audits
+   * and review verdicts the same viewport-bounded reading area.
    */
-  readonly size?: "default" | "wide" | "settings" | "document" | "review";
+  readonly size?: "default" | "wide" | "settings" | "document" | "report";
 }
 
 /**
@@ -152,7 +154,13 @@ export function QaModal(props: QaModalProps) {
             </svg>
           </button>
         </header>
-        <div className="dsh-qa-modal__body" data-testid="qa-surface-modal-body">
+        <div
+          className="dsh-qa-modal__body"
+          data-testid="qa-surface-modal-body"
+          role={props.bodyLabel ? "region" : undefined}
+          aria-label={props.bodyLabel}
+          tabIndex={props.bodyLabel ? 0 : undefined}
+        >
           {props.children}
         </div>
         {props.footer === undefined ? null : (

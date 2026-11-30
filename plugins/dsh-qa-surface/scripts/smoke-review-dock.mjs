@@ -10,10 +10,16 @@ const answer =
 const correctedAnswer = `${answer} Запишите сроки действий и опубликуйте список решений в заметках встречи.`;
 const passHeading = "Итог проверки";
 const passLines = "(1) Сроки указаны.\n(2) Место для итогов указано.";
+const passEnding = "На этом проверка плана встречи завершена.";
 const longPath = `docs/${"meeting-notes/".repeat(25)}index.md`;
+const passParagraphs = Array.from(
+  { length: 40 },
+  (_, index) =>
+    `Пункт ${index + 1}. Проверены сроки, ответственные и место для записи решения.`,
+).join("\n\n");
 const reviewedPass = {
   verdict: "pass",
-  summary: `### ${passHeading}\n\n${passLines}\n\n- **Сроки** согласованы.\n- Итоги записаны в \`${longPath}\`.`,
+  summary: `### ${passHeading}\n\n${passLines}\n\n- **Сроки** согласованы.\n- Итоги записаны в \`${longPath}\`.\n\n${passParagraphs}\n\n${passEnding}`,
   issues: [],
   comparisons: [],
 };
@@ -184,13 +190,11 @@ async function runReviewDetailsPass(page, control, send, evidence) {
   await revised.click();
   await dialog.getByText(reviewedRevise.summary, { exact: true }).waitFor();
   const panel = dialog.getByTestId("qa-surface-modal-panel");
-  assert.equal((await panel.boundingBox()).width, 960);
-  assert.equal(
-    await panel.evaluate(
-      (el) => el.ownerDocument.defaultView.getComputedStyle(el).maxHeight,
-    ),
-    "852px",
+  assert(
+    (await panel.getAttribute("class")).includes("dsh-qa-modal__panel--report"),
   );
+  assert.equal((await panel.boundingBox()).width, 960);
+  assert.equal((await panel.boundingBox()).height, 852);
   assert.equal(await dialog.getByRole("listitem").count(), 2);
   for (const text of ["Следующие шаги", "сроки пропущены"])
     await dialog
@@ -241,12 +245,29 @@ async function runReviewDetailsPass(page, control, send, evidence) {
     .locator("code")
     .and(list.getByText(longPath, { exact: true }));
   assert((await path.evaluate((el) => el.getClientRects().length)) > 1);
-  assert((await panel.boundingBox()).width <= 390);
+  assert.equal((await panel.boundingBox()).width, 366);
+  assert.equal((await panel.boundingBox()).height, 796);
   assert(await body.evaluate((el) => el.scrollWidth <= el.clientWidth));
-  await page.keyboard.press("Tab");
-  assert(await close.evaluate((el) => el === el.ownerDocument.activeElement));
   if (evidence)
     await page.screenshot({ path: join(evidence, "verdict-pass-mobile.png") });
+  const ending = dialog.getByText(passEnding, { exact: true });
+  const viewport = await body.boundingBox();
+  assert((await ending.boundingBox()).y > viewport.y + viewport.height);
+  const header = dialog.getByTestId("qa-surface-modal-head");
+  const headerBeforeScroll = await header.boundingBox();
+  await page.keyboard.press("Tab");
+  assert(await body.evaluate((el) => el === el.ownerDocument.activeElement));
+  await page.keyboard.press("End");
+  await waitFor(async () => {
+    const paragraph = await ending.boundingBox();
+    return (
+      paragraph.y >= viewport.y &&
+      paragraph.y + paragraph.height <= viewport.y + viewport.height
+    );
+  }, "last review paragraph inside the scroll area");
+  assert.deepEqual(await header.boundingBox(), headerBeforeScroll);
+  await page.keyboard.press("Tab");
+  assert(await close.evaluate((el) => el === el.ownerDocument.activeElement));
   await page.keyboard.press("Escape");
   assert(await passed.evaluate((el) => el === el.ownerDocument.activeElement));
 
@@ -255,9 +276,11 @@ async function runReviewDetailsPass(page, control, send, evidence) {
   await page.reload();
   await passed.click();
   await passTitle.waitFor();
+  assert.equal((await panel.boundingBox()).height, 852);
+  assert.equal(await ending.count(), 1);
   if (evidence)
     await page.screenshot({ path: join(evidence, "verdict-pass-desktop.png") });
   console.log(
-    "packed QA review details: desktop size, Markdown, mobile wrapping, live replacement, keyboard and replay passed",
+    "packed QA review details: report size, full Markdown, keyboard scrolling, mobile wrapping, live replacement and replay passed",
   );
 }

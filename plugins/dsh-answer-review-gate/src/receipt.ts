@@ -33,29 +33,20 @@ export interface ReviewReceipt {
   readonly at: number;
 }
 
-const MAX_RECEIPT_ISSUES = 16;
-const MAX_RECEIPT_TEXT = 2_000;
-
-function receiptText(text: string): string {
-  const trimmed = text.trim();
-  return trimmed.length <= MAX_RECEIPT_TEXT
-    ? trimmed
-    : `${trimmed.slice(0, MAX_RECEIPT_TEXT).trimEnd()}…`;
-}
-
-/** Keep the verdict separate from model context and bounded for chat history. */
+/** Keep the complete verdict for the reader, separate from model context. */
 export function reviewReceiptDetails(
   verdict: ReviewVerdict,
 ): ReviewReceiptDetails {
   return {
-    summary: receiptText(verdict.summary),
-    issues: verdict.issues.slice(0, MAX_RECEIPT_ISSUES).map((issue) => ({
+    summary: verdict.summary.trim(),
+    issues: verdict.issues.map((issue) => ({
       severity: issue.severity,
-      claim: receiptText(issue.claim),
-      problem: receiptText(issue.problem),
-      requiredFix: receiptText(issue.requiredFix),
+      claim: issue.claim.trim(),
+      problem: issue.problem.trim(),
+      requiredFix: issue.requiredFix.trim(),
     })),
-    omittedIssues: Math.max(0, verdict.issues.length - MAX_RECEIPT_ISSUES),
+    // Kept in version 1 receipts for existing clients.
+    omittedIssues: 0,
   };
 }
 

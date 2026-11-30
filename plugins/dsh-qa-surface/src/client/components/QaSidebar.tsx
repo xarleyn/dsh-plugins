@@ -6,7 +6,8 @@ import { auditMark, type QaAuditSummary } from "../audit/types.js";
 import { copyTextToClipboard } from "../clipboard.js";
 import { useTransientFlag } from "../markdown/use-transient-flag.js";
 import { QaSettingsButton } from "../user-settings/fields.js";
-import { QA_VERSION, QaChangelogModal } from "./QaChangelog.js";
+import { QA_VERSION } from "./QaChangelog.js";
+import { QaChangelogModal } from "./QaChangelogModal.js";
 import { QaModal } from "./QaModal.js";
 import { QaChatActions } from "./QaChatActions.js";
 import {

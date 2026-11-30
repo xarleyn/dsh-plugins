@@ -36,9 +36,10 @@ export function QaAnswerReviewDialog({
   return (
     <QaModal
       open
-      size="review"
+      size="report"
       title="Заключение рецензента"
       closeLabel="Закрыть заключение рецензента"
+      bodyLabel="Текст заключения"
       onClose={onClose}
     >
       <div className="dsh-qa-review-details">

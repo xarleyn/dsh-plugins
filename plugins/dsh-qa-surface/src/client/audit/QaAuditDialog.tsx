@@ -77,7 +77,7 @@ export function QaAuditDialog(props: QaAuditDialogProps): ReactNode {
       open={props.open}
       title={props.title}
       closeLabel="Закрыть"
-      size="wide"
+      size="report"
       onClose={props.onClose}
     >
       <div className="dsh-qa-audit-dialog" data-testid="qa-audit-dialog">
@@ -118,6 +118,9 @@ export function QaAuditDialog(props: QaAuditDialogProps): ReactNode {
         <div
           className="dsh-qa-audit-dialog__body"
           data-testid="qa-audit-dialog-body"
+          role="region"
+          aria-label="Содержимое аудита"
+          tabIndex={0}
         >
           {renderBody()}
         </div>
