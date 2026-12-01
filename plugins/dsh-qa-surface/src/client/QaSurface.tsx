@@ -48,6 +48,7 @@ import type {
   QaApprovalApi,
   QaAccessApi,
   QaAdminApi,
+  QaMaintenanceFeed,
   QaBoundSkillApi,
   QaIntegrationTokenApi,
   QaConversation,
@@ -94,6 +95,7 @@ import {
 } from "./workspace-download.js";
 import { QaFilesPanel } from "./components/QaFilesPanel.js";
 import { QaModal, isQaModalOpen } from "./components/QaModal.js";
+import { QaMaintenanceNotice } from "./components/QaMaintenanceNotice.js";
 import { QaRightRail, type QaRailTabModel } from "./components/QaRightRail.js";
 import { QaSourcesPanel } from "./components/QaSourcesPanel.js";
 import {
@@ -185,6 +187,7 @@ export interface QaSurfaceFace {
    * not answer it still renders the capability editors.
    */
   readonly adminApi?: QaAdminApi;
+  readonly maintenanceNotices?: QaMaintenanceFeed;
   readonly sourceApi: QaSourceApi;
   readonly codeSourceApi?: QaChatCodeSourceApi;
   /**
@@ -1795,6 +1798,7 @@ export function QaSurface(props: QaSurfaceProps) {
   const appearance = (
     <QaThemeSwitcher preference={theme.preference} onSelect={theme.select} />
   );
+  const maintenanceToken = config.accounts.enabled ? accounts?.token() : "";
   return (
     <>
       {welcomeNotice}
@@ -2043,6 +2047,18 @@ export function QaSurface(props: QaSurfaceProps) {
             />
           ) : null}
 
+          {props.maintenanceNotices !== undefined &&
+          maintenanceToken != null ? (
+            <QaMaintenanceNotice
+              key={
+                accountsSnapshot.stage === "authed"
+                  ? accountsSnapshot.user.id
+                  : "legacy"
+              }
+              feed={props.maintenanceNotices}
+              token={maintenanceToken}
+            />
+          ) : null}
           {sharingTarget !== null && props.sharingApi !== undefined ? (
             <QaChatSharing
               key={sharingTarget.sessionId}

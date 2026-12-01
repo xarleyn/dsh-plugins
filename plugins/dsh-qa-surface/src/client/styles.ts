@@ -129,6 +129,17 @@ export const QA_SURFACE_STYLES = String.raw`
 .dsh-qa-guide__topic summary::marker{color:var(--dsw-alias-label-secondary)}
 .dsh-qa-guide__topic>.dsh-qa-md{padding:0 0 16px;color:var(--dsw-alias-label-secondary)}
 .dsh-qa-body{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.dsh-qa-maintenance{display:flex;flex:none;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:8px 12px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--dsh-qa-warning) 48%,var(--dsw-alias-border-l2));border-radius:10px;background:color-mix(in srgb,var(--dsh-qa-warning) 12%,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.4}
+.dsh-qa-maintenance__summary{display:flex;flex-wrap:wrap;gap:2px 10px;min-width:0}
+.dsh-qa-maintenance__summary span{color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dsh-qa-maintenance button{padding:4px 6px;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.dsh-qa-maintenance button:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dsh-qa-maintenance button:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsh-qa-accent));outline-offset:1px}
+.dsh-qa-maintenance__details{display:grid;gap:16px;margin:0;padding:0;list-style:none}
+.dsh-qa-maintenance__details li+li{padding-top:16px;border-top:1px solid var(--dsw-alias-border-l2)}
+.dsh-qa-maintenance__details li div{margin-top:4px;color:var(--dsw-alias-label-secondary)}
+.dsh-qa-maintenance__details p,.dsh-qa-maintenance-reason{white-space:pre-wrap;overflow-wrap:anywhere}
+.dsh-qa-maintenance__details p{margin:8px 0 0}
 .dsh-qa-workspace{position:relative;display:flex;flex:1;min-width:0;min-height:0;overflow:hidden}
 .dsh-qa-chat{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .dsh-qa-sidebar{flex:none;position:relative;width:var(--dsh-qa-sidebar-width,264px);display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base)}

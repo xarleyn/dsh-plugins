@@ -5,6 +5,7 @@ import type {
   QaAdminUserRow,
   QaCapabilitySelection,
   QaCapabilitySourceKind,
+  QaPermission,
   QaSkillAccess,
   QaSkillAssignmentOverride,
   QaSkillHealth,
@@ -21,6 +22,7 @@ import { AdminReviewQueue } from "./pages/Review.js";
 import { AdminAudit, AdminFeedback, AdminQuality } from "./pages/Quality.js";
 import { AdminSkillFiles } from "./pages/SkillFiles.js";
 import { AdminExpertMemory } from "./pages/ExpertMemory.js";
+import { AdminMaintenance } from "./pages/Maintenance.js";
 import { AdminUserDetail, AdminUsers } from "./pages/Users.js";
 import { DeleteUserDialog } from "./DeleteUserDialog.js";
 import { RoleEditor } from "./RoleEditor.js";
@@ -43,15 +45,7 @@ const NAV: readonly {
   readonly page: Page;
   readonly label: string;
   readonly group: string;
-  readonly permission:
-    | "users.read"
-    | "roles.read"
-    | "conversations.read.all"
-    | "reviews.read"
-    | "analytics.read"
-    | "audit.read"
-    | "skills.manage"
-    | "memory.read";
+  readonly permission: QaPermission;
 }[] = [
   {
     page: "overview",
@@ -119,6 +113,12 @@ const NAV: readonly {
     group: "Качество",
     permission: "memory.read",
   },
+  {
+    page: "maintenance",
+    label: "Техработы",
+    group: "Система",
+    permission: "settings.manage",
+  },
   { page: "audit", label: "Аудит", group: "Система", permission: "audit.read" },
 ];
 
@@ -134,6 +134,7 @@ const CONSOLE_PAGES = new Set<Page>([
   "feedback",
   "quality",
   "memory",
+  "maintenance",
   "audit",
 ]);
 
@@ -579,7 +580,8 @@ export function QaAdmin(props: {
   // sections that read conversations and quality records are unavailable; the
   // capability editors stay reachable under their own routes.
   const page: Page =
-    !canConfigure && !CONSOLE_PAGES.has(route.page)
+    (!canConfigure && !CONSOLE_PAGES.has(route.page)) ||
+    (route.page === "maintenance" && !canOpen(props.role, route.page))
       ? "overview"
       : adminApi === undefined && CONSOLE_PAGES.has(route.page)
         ? "subroles"
@@ -602,6 +604,7 @@ export function QaAdmin(props: {
     useState<ToolBucket>("always");
   const [common, setCommon] = useState<QaCapabilitySelection>(emptySelection());
   const [error, setError] = useState<string>();
+  const needsPolicy = canConfigure && page !== "maintenance";
   const refresh = async () => {
     const result = await props.api.admin(props.token);
     if (!result.ok) {
@@ -613,8 +616,8 @@ export function QaAdmin(props: {
     setError(undefined);
   };
   useEffect(() => {
-    if (canConfigure) void refresh();
-  }, [canConfigure, props.api, props.token]);
+    if (needsPolicy) void refresh();
+  }, [needsPolicy, props.api, props.token]);
   const roles = snapshot?.config.subroles ?? [];
   const enabledRoles = useMemo(
     () => roles.filter(({ enabled }) => enabled),
@@ -634,7 +637,7 @@ export function QaAdmin(props: {
     await refresh();
     return true;
   };
-  if (canConfigure && snapshot === undefined) {
+  if (needsPolicy && snapshot === undefined) {
     return (
       <main
         className="dsh-qa-admin"
@@ -768,7 +771,7 @@ export function QaAdmin(props: {
           className="dsh-qa-admin__content"
           data-testid="qa-admin-content"
         >
-          {error === undefined ? null : (
+          {error === undefined || page === "maintenance" ? null : (
             <div className="dsh-qa-admin__error" data-testid="qa-admin-error">
               {error}
             </div>
@@ -868,6 +871,8 @@ export function QaAdmin(props: {
             <AdminQuality api={adminApi} token={props.token} />
           ) : adminApi !== undefined && page === "audit" ? (
             <AdminAudit api={adminApi} token={props.token} />
+          ) : adminApi !== undefined && page === "maintenance" ? (
+            <AdminMaintenance api={adminApi.maintenance} token={props.token} />
           ) : page === "subroles" && snapshot !== undefined ? (
             <>
               <div className="dsh-qa-admin__title-row">

@@ -73,6 +73,12 @@ import type { QaSurfaceConfigRefs } from "./config.js";
 import { createQaAccountRemotes } from "./account-remotes.js";
 import type { QaAccountRemotes } from "./account-remotes.js";
 import { QaAdminService } from "./admin/service.js";
+import { QaMaintenanceStore } from "./admin/maintenance-store.js";
+import type {
+  QaMaintenanceInput,
+  QaMaintenanceNotice,
+  QaMaintenanceWindow,
+} from "./types/maintenance.js";
 import { QaQualityStore } from "./admin/quality-store.js";
 import {
   createSessionEraser,
@@ -409,6 +415,7 @@ export class QaSurface extends TypertRemoteService {
    * opens the admin console never grows one.
    */
   private qualityStore: QaQualityStore | undefined;
+  private maintenanceStore: QaMaintenanceStore | undefined;
   private chatSharingStore: QaChatSharingStore | undefined;
   private readonly chatTransport: QaChatTransport;
   private readonly chatTurnGuard: QaChatTurnGuard;
@@ -459,6 +466,10 @@ export class QaSurface extends TypertRemoteService {
     ctx.effect(
       () => () => this.sourceSelections?.close(),
       "dsh-qa-surface.code-source-store",
+    );
+    ctx.effect(
+      () => () => this.maintenanceStore?.close(),
+      "dsh-qa-surface.maintenance-store",
     );
     this.requestScheduler = new QaRequestScheduler(
       () => this.getConfig().session.maxActiveRequests,
@@ -572,6 +583,7 @@ export class QaSurface extends TypertRemoteService {
     this.admin = new QaAdminService({
       accounts: () => this.accountRemotes.resolve(this.getConfig()),
       quality: () => this.quality(),
+      maintenance: () => this.maintenance(),
       roles: () => this.access.roles,
       access: () => this.access,
       sessionLog,
@@ -1105,6 +1117,12 @@ export class QaSurface extends TypertRemoteService {
   private quality(): QaQualityStore {
     this.qualityStore ??= new QaQualityStore();
     return this.qualityStore;
+  }
+
+  private maintenance(): QaMaintenanceStore {
+    return (this.maintenanceStore ??= new QaMaintenanceStore(
+      path.join(path.dirname(defaultAccountsFilePath()), "qa-maintenance.db"),
+    ));
   }
 
   /**
@@ -1966,6 +1984,57 @@ export class QaSurface extends TypertRemoteService {
     return this.accountRemotes.runAsync(() =>
       this.admin.wipeMemory(token, namespace, expectedRecords),
     );
+  }
+
+  @Remote("maintenanceNotices")
+  maintenanceNotices(
+    token: string,
+    signal: AbortSignal,
+  ): readonly QaMaintenanceNotice[] {
+    signal.throwIfAborted();
+    return this.accountRemotes.run(() => {
+      const config = this.getConfig();
+      if (config.accounts.enabled) {
+        const accounts = this.accountRemotes.resolve(config);
+        if (accounts === undefined)
+          throw new QaAccountsError(
+            "auth-required",
+            "QA accounts are unavailable.",
+          );
+        accounts.currentUser(token);
+      }
+      return this.maintenance().notices();
+    });
+  }
+
+  @Remote("adminMaintenanceWindows")
+  adminMaintenanceWindows(
+    token: string,
+    signal: AbortSignal,
+  ): readonly QaMaintenanceWindow[] {
+    signal.throwIfAborted();
+    return this.accountRemotes.run(() => this.admin.maintenanceWindows(token));
+  }
+
+  @Remote("adminMaintenanceSave")
+  adminMaintenanceSave(
+    token: string,
+    id: string,
+    revision: number | null,
+    input: QaMaintenanceInput,
+  ): boolean {
+    return this.accountRemotes.run(() => {
+      this.admin.saveMaintenance(token, id, revision, input);
+      return true;
+    });
+  }
+
+  @Remote("adminMaintenanceCancel")
+  adminMaintenanceCancel(token: string, id: string, revision: number): boolean {
+    return this.accountRemotes.run(() => {
+      this.admin.cancelMaintenance(token, id, revision);
+      return true;
+    });
   }
 
   /**

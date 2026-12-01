@@ -61,6 +61,9 @@ const chatLayoutOnly = process.argv.includes("--chat-layout");
 const reviewDockOnly = process.argv.includes("--review-dock");
 if (reviewDockOnly && !withBrowser)
   throw new Error("--review-dock requires --browser");
+const maintenanceOnly = process.argv.includes("--maintenance");
+if (maintenanceOnly && !withBrowser)
+  throw new Error("--maintenance requires --browser");
 const fileWriteSettingsOnly = process.argv.includes("--file-write-settings");
 const toolLoopSettingsOnly = process.argv.includes("--tool-loop-settings");
 const discoverySettingsOnly = process.argv.includes(
@@ -892,7 +895,8 @@ try {
             subagentModelsOnly ||
             toolLoopSettingsOnly ||
             answerModesOnly ||
-            reviewDockOnly
+            reviewDockOnly ||
+            maintenanceOnly
           ) || !/_API_KEY$/u.test(name),
       ),
     ),
@@ -1157,7 +1161,8 @@ try {
     !chatLayoutOnly &&
     !toolLoopSettingsOnly &&
     !answerModesOnly &&
-    !reviewDockOnly;
+    !reviewDockOnly &&
+    !maintenanceOnly;
   if (
     !formReaderOnly &&
     !usageGuideOnly &&
@@ -1165,6 +1170,7 @@ try {
     !subagentModelsOnly &&
     !chatLayoutOnly &&
     !reviewDockOnly &&
+    !maintenanceOnly &&
     !answerModesOnly &&
     !discoverySettingsOnly &&
     !toolLoopSettingsOnly &&
@@ -1252,6 +1258,7 @@ try {
         chatLayoutOnly,
         sourceWorkspace,
         reviewDockOnly,
+        maintenanceOnly,
         dshBin,
         dshEnv,
         root: temporaryRoot,

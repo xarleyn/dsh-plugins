@@ -189,6 +189,11 @@ export function adminApi(overrides: Partial<QaAdminApi> = {}): QaAdminApi {
     value: { items, nextCursor: null, total: items.length },
   });
   return {
+    maintenance: {
+      list: vi.fn(async () => ({ ok: true as const, value: [] })),
+      save: vi.fn(async () => ({ ok: true as const, value: true })),
+      cancel: vi.fn(async () => ({ ok: true as const, value: true })),
+    },
     overview: vi.fn(async () => ({ ok: true as const, value: OVERVIEW })),
     users: vi.fn(async () => page([])),
     user: vi.fn(async () => ({

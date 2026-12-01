@@ -83,6 +83,11 @@ import type {
   QaSlashSubmitAttachment,
   QaUserQuery,
 } from "../types.js";
+import type {
+  QaMaintenanceInput,
+  QaMaintenanceNotice,
+  QaMaintenanceWindow,
+} from "../types/maintenance.js";
 
 /** Wire content one prompt carries: text plus base64 image uploads. */
 export type QaPromptContent = Parameters<SessionFace["prompt"]>[0];
@@ -193,6 +198,29 @@ export interface QaAccessApi {
   ): Promise<RemoteResult<readonly QaSkillActivationRecord[]>>;
 }
 
+export type QaMaintenanceFeed = (
+  token: string,
+  signal?: AbortSignal,
+) => Promise<RemoteResult<readonly QaMaintenanceNotice[]>>;
+
+export interface QaMaintenanceAdminApi {
+  list(
+    token: string,
+    signal?: AbortSignal,
+  ): Promise<RemoteResult<readonly QaMaintenanceWindow[]>>;
+  save(
+    token: string,
+    id: string,
+    revision: number | null,
+    input: QaMaintenanceInput,
+  ): Promise<RemoteResult<boolean>>;
+  cancel(
+    token: string,
+    id: string,
+    revision: number,
+  ): Promise<RemoteResult<boolean>>;
+}
+
 /**
  * The administrative console's wire surface. Every call carries the caller's
  * token and nothing else identifying: the Host resolves the actor, checks the
@@ -200,6 +228,7 @@ export interface QaAccessApi {
  * the page renders.
  */
 export interface QaAdminApi {
+  readonly maintenance: QaMaintenanceAdminApi;
   /**
    * The four aggregate pages (`overview`, `conversations`, `reviewQueue`,
    * `metrics`) take the caller's cancellation: each of them reads the newest

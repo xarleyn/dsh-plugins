@@ -63,6 +63,10 @@ import type {
   QaSourceApi,
   QaChatCodeSourceApi,
 } from "./types.js";
+import {
+  createQaMaintenanceApi,
+  type QaMaintenanceRemote,
+} from "./maintenance-api.js";
 import { QA_OVERLAY_STYLES, QA_ROOT_STYLES } from "./styles.js";
 import { QA_FORM_STYLES } from "./forms-styles.js";
 import { uploadQaFormFile, type QaFormApi } from "./forms.js";
@@ -318,7 +322,8 @@ interface QaAdminRemote {
   ): Promise<RemoteResult<number>>;
 }
 
-interface QaPolicyRemote extends QaAccountsApi, QaAdminRemote {
+interface QaPolicyRemote
+  extends QaAccountsApi, QaAdminRemote, QaMaintenanceRemote {
   accessUserModels: NonNullable<QaAccessApi["userModels"]>;
   chatCodeSources: QaChatCodeSourceApi["read"];
   chatSelectCodeSource: QaChatCodeSourceApi["select"];
@@ -763,7 +768,9 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
         skillActivations: (token, sessionId) =>
           policyRemote.accessSkillActivations(token, sessionId),
       };
+      const maintenance = createQaMaintenanceApi(policyRemote);
       const adminApi: QaAdminApi = {
+        maintenance: maintenance.admin,
         overview: (token, signal) => policyRemote.adminOverview(token, signal),
         users: (token, query, cursor, limit) =>
           policyRemote.adminUsers(token, query, cursor, limit),
@@ -1297,6 +1304,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
             queueStatus,
             accessApi,
             adminApi,
+            maintenanceNotices: maintenance.notices,
             sourceApi,
             codeSourceApi,
             skillApi,

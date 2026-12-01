@@ -62,6 +62,12 @@ export function adminErrorMessage(error: unknown): string {
   if (/reason: invalid-memory/u.test(message)) {
     return "Плагин доменов отклонил правку.";
   }
+  if (/reason: invalid-maintenance/u.test(message)) {
+    return "Проверьте даты и причину техработ. Окончание должно быть позже начала и текущего времени.";
+  }
+  if (/reason: maintenance-changed/u.test(message)) {
+    return "Запись изменилась или работы уже завершились. Проверьте актуальное расписание.";
+  }
   if (/reason: policy-model-unknown/u.test(message)) {
     return "Этой пары провайдера и модели хост не предлагает: выберите значение из каталога.";
   }

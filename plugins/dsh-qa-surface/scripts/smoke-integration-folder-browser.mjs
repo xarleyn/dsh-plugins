@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { freePort, rpc, stopProcess, waitFor } from "./smoke-helpers.mjs";
 import { runReasoningEffortPass } from "./smoke-reasoning-effort.mjs";
+import { runMaintenancePass } from "./smoke-maintenance-browser.mjs";
 import {
   runReviewDockPass,
   startReviewProvider,
@@ -33,6 +34,7 @@ export async function runIntegrationFolderBrowserPass(options) {
     chatLayoutOnly = false,
     sourceWorkspace,
     reviewDockOnly = false,
+    maintenanceOnly = false,
   } = options;
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -212,6 +214,10 @@ ${
       },
       cookie,
     );
+    if (maintenanceOnly) {
+      await runMaintenancePass({ origin, cookie, launch, session });
+      return;
+    }
     if (sourceWorkspace) await grantLayoutSearchSource(origin, cookie, session);
     const createChat = () =>
       rpc(
