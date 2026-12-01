@@ -15,6 +15,7 @@ import {
 import path from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import type { PluginLogger } from "@yadsh/dsh-plugin-log";
+import { visibleToolDefinitions } from "../tool-registry.js";
 import {
   existingQaUserWorkspace,
   prepareQaUserWorkspace,
@@ -451,8 +452,8 @@ export class QaPersonalSkills {
   tools(context: QaSkillScope): readonly QaSkillToolDescriptor[] {
     const available = this.availableTools();
     const described = new Map<string, string>();
-    for (const schema of this.ctx.tools.schemas()) {
-      described.set(schema.name, schema.description);
+    for (const definition of visibleToolDefinitions(this.ctx.tools)) {
+      described.set(definition.name, definition.description);
     }
     const names = new Set<string>(described.keys());
     for (const name of available) names.add(name);

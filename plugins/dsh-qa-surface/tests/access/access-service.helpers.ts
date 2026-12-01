@@ -106,7 +106,7 @@ function harness(
       }),
     },
     tools: {
-      schemas: (scope?: unknown) => [
+      getAll: (scope?: unknown) => [
         ...[...tools].map((name) => ({
           name,
           description: name,

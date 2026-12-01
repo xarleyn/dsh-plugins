@@ -113,7 +113,7 @@
     "@deepseek-ai/dsh-tools": "catalog:dsh",
     "@deepseek-ai/dsh-typert-protocol": "catalog:dsh",
     "@deepseek-ai/schemastery": "catalog:dsh",
-    "react": "^18.2.0"
+    "react": "^18.2.0 || ^19.3.1"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "catalog:dsh-dev",

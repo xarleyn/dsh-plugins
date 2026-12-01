@@ -65,7 +65,7 @@ export function serviceFor(options: {
   const observed: string[] = [];
   const context = {
     tools: {
-      schemas: () =>
+      getAll: () =>
         (options.tools ?? ["read", "grep", "write"]).map((name) => ({
           name,
           description: `${name} tool`,

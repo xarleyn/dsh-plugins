@@ -5,6 +5,7 @@
  * @module client/sections/status
  */
 
+import type { JSX } from "react";
 import type { ProviderStatusReport } from "../../types.js";
 import { Meta, MetaLine, Pill } from "./common.js";
 

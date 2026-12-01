@@ -412,7 +412,8 @@ describe("PiAiAdapter provider routing", () => {
       {
         width: 1,
         height: 1,
-        maxBytes: 1024 * 1024,
+        maxImageBytes: 1024 * 1024,
+        imageTargetBytes: 1024 * 1024,
       },
       expect.any(AbortSignal),
     );
@@ -535,8 +536,9 @@ describe("PiAiAdapter provider routing", () => {
   });
 
   it("stops the SDK request when the adapter idle watchdog expires", async () => {
-    const server = await mockServer([{ events: textEvents, delayMs: 200 }]);
-    const ctx = await harness(server.url, { streamIdleTimeoutMs: 20 });
+    const server = await mockServer([{ events: textEvents, delayMs: 450 }]);
+    // Let the loopback connection open even when the workspace runs suites in parallel.
+    const ctx = await harness(server.url, { streamIdleTimeoutMs: 175 });
 
     const result = await assemble(ctx, {
       model: "deepseek-v4-flash",

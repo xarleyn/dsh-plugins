@@ -2,6 +2,7 @@ import type { Agent } from "@deepseek-ai/dsh-agent";
 import { qaAgentScope } from "../agent-scope.js";
 import { scopeChainOf } from "@deepseek-ai/dsh-scope";
 import type { PluginLogger } from "@yadsh/dsh-plugin-log";
+import { visibleToolDefinition } from "../tool-registry.js";
 import { installInheritableMask } from "./tool-mask.js";
 import type {
   QaSkillActivationOrigin,
@@ -94,9 +95,9 @@ export class QaAgentToolGrants {
     if (this.options.agentLocalTools.has(tool)) return true;
     const tools = this.options.agent.ctx.tools;
     return (
-      tools.get(tool) !== undefined ||
+      visibleToolDefinition(tools, tool) !== undefined ||
       scopeChainOf(qaAgentScope(this.options.agent)).some(
-        (scope) => tools.get(tool, scope) !== undefined,
+        (scope) => visibleToolDefinition(tools, tool, scope) !== undefined,
       )
     );
   }

@@ -5,6 +5,7 @@
  * @module client/sections/rule-tester
  */
 
+import type { JSX } from "react";
 import { useState } from "react";
 import type { RuleTestReport } from "../../types.js";
 import { formatBytes } from "../format.js";

@@ -1,3 +1,5 @@
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createScope } from "@deepseek-ai/dsh-scope";
@@ -49,8 +51,10 @@ async function setup(options: {
   const ctx = new Context();
   // The tool registry publishes its prompt provider at construction, so it
   // only becomes active once the prompt service exists.
+  await ctx.plugin(SessionProjections);
   await ctx.plugin(SystemPrompt, {});
   await ctx.plugin(ToolRuntime);
+  await ctx.plugin(NativeRegistry);
   for (const name of options.registered) ctx.tools.register(globalTool(name));
   const agent = {
     id: "agent-a",
@@ -116,7 +120,7 @@ const debugging = descriptor("browser-debugging", {
 });
 
 const visible = (ctx: Context, agent: Agent): readonly string[] =>
-  ctx.tools.schemas(agent).map(({ name }) => name);
+  ctx.tools.getAll(agent).map(({ name }) => name);
 
 describe("dynamic skill tool grants", () => {
   it("activates a permitted tool inherited from a preset while the base mask hides it", async () => {

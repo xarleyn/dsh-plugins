@@ -24,7 +24,11 @@ it("serves only the declared PWA assets with a stable, QA-scoped identity", asyn
   let listener: RequestListener | undefined;
   const webServer = {
     register(route) {
-      expect(route).toMatchObject({ kind: "prefix", path: "/demo/chat/_pwa" });
+      expect(route).toMatchObject({
+        kind: "prefix",
+        path: "/demo/chat/_pwa",
+        auth: "anonymous",
+      });
       if (!("handler" in route)) throw new Error("Missing PWA handler");
       listener = route.handler;
       return () => {

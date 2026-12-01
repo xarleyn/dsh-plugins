@@ -9,7 +9,7 @@
  * @module client/sections/common
  */
 
-import type { ReactNode } from "react";
+import type { JSX, ReactNode } from "react";
 import type { CredentialInfo } from "@deepseek-ai/dsh-credentials/types";
 import type { ConfigForm } from "@deepseek-ai/dsh-client-ui-settings/client";
 import type { RemoteResult } from "@deepseek-ai/dsh-typert-protocol";

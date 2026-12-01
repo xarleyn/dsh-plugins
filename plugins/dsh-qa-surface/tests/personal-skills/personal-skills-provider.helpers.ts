@@ -70,7 +70,7 @@ export async function rig(
   let invalidated = 0;
   const context = {
     tools: {
-      schemas: () => [
+      getAll: () => [
         { name: "read", description: "Read a file", parameters: {} },
         { name: "write", description: "Write a file", parameters: {} },
       ],

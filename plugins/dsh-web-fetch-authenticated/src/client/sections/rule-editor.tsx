@@ -6,6 +6,7 @@
  * @module client/sections/rule-editor
  */
 
+import type { JSX } from "react";
 import { useState } from "react";
 import { CLEANUP_LEVELS } from "../../types.js";
 import type {

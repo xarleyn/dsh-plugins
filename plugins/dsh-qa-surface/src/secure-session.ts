@@ -2,6 +2,7 @@ import { qaDelegatedHeader } from "./shared/session-lineage.js";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { Context } from "@deepseek-ai/cordis";
 import { qaAgentScope } from "./agent-scope.js";
+import { visibleToolDefinition } from "./tool-registry.js";
 // The `types` subpath keeps the client ISessions Context merge authoritative;
 // the package root merges a conflicting host `sessions` service type.
 import { SessionId } from "@deepseek-ai/dsh-session/types";
@@ -245,9 +246,7 @@ export class QaPolicyAdmission {
         this.discovery.get(execution.agent)?.ownsFinder(execution.agent)
       )
         return undefined;
-      if (
-        isDelegatedStructuredResult(this.ctx, execution.agent, execution.name)
-      ) {
+      if (isDelegatedStructuredResult(this.ctx, execution)) {
         return undefined;
       }
       return qaCeilingDenial(ceiling, execution.name);
@@ -716,8 +715,8 @@ export class QaPolicyAdmission {
     // this agent nor declared by the QA catalog is refused below, so nothing
     // may be added to the list without passing it.
     const isMounted = (toolName: string): boolean =>
-      this.ctx.tools.get(toolName, qaAgentScope(agent)) !== undefined ||
-      this.knownDynamicToolNames().includes(toolName);
+      visibleToolDefinition(this.ctx.tools, toolName, qaAgentScope(agent)) !==
+        undefined || this.knownDynamicToolNames().includes(toolName);
     // The provenance reporter is this plugin's own tool, mounted only while the
     // deployment runs the sources fallback. Naming it in a deployment that does
     // not mount it would refuse every chat instead of degrading that fallback,
@@ -1100,8 +1099,8 @@ export class QaPolicyAdmission {
       const resume = previous.some((t) => t.name === FIND_TOOLS);
       if ((hasHistory || previous.length > 0) && !resume) return;
       if (
-        agent.ctx.tools.get(FIND_TOOLS) ||
-        agent.ctx.tools.get(FIND_TOOLS, qaAgentScope(agent))
+        visibleToolDefinition(agent.ctx.tools, FIND_TOOLS) ||
+        visibleToolDefinition(agent.ctx.tools, FIND_TOOLS, qaAgentScope(agent))
       )
         return;
       const state = new QaToolDiscovery(

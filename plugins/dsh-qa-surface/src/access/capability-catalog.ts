@@ -10,6 +10,7 @@ import type {
 import { QA_USER_SKILLS_SOURCE } from "../personal-skills/provider.js";
 import { parseQaSkillMetadata } from "./skill-metadata.js";
 import { qaAgentScope } from "../agent-scope.js";
+import { visibleToolDefinitions } from "../tool-registry.js";
 
 export interface CapabilityCatalogSnapshot {
   readonly descriptors: readonly QaCapabilityDescriptor[];
@@ -109,25 +110,25 @@ export class QaCapabilityCatalog {
     // Keep preset tools discoverable after the session mask hides capabilities
     // awaiting a skill grant. Discovery never lifts a mask or admits execution.
     const scopes = scopeChainOf(viewingScope);
-    const schemas = new Map(
+    const definitions = new Map(
       (scopes.length === 0 ? [undefined] : scopes.reverse()).flatMap((key) =>
-        this.ctx.tools
-          .schemas(key)
-          .map((schema) => [schema.name, schema] as const),
+        visibleToolDefinitions(this.ctx.tools, key).map(
+          (definition) => [definition.name, definition] as const,
+        ),
       ),
     );
-    const toolDescriptors: QaCapabilityDescriptor[] = [...schemas.values()].map(
-      (schema) => ({
-        type: "tool" as const,
-        id: schema.name,
-        title: schema.name,
-        ...(schema.description === undefined
-          ? {}
-          : { description: schema.description }),
-        source: toolSource(schema.name),
-        status: "available" as const,
-      }),
-    );
+    const toolDescriptors: QaCapabilityDescriptor[] = [
+      ...definitions.values(),
+    ].map((definition) => ({
+      type: "tool" as const,
+      id: definition.name,
+      title: definition.name,
+      ...(definition.description === undefined
+        ? {}
+        : { description: definition.description }),
+      source: toolSource(definition.name),
+      status: "available" as const,
+    }));
     const mountedToolIds = new Set(toolDescriptors.map(({ id }) => id));
     for (const id of this.additionalToolNames()) {
       if (mountedToolIds.has(id)) continue;

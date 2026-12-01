@@ -5,6 +5,7 @@
  * @module client/sections/rules
  */
 
+import type { JSX } from "react";
 import { useState } from "react";
 import type {
   AuthenticatedFetchRule,

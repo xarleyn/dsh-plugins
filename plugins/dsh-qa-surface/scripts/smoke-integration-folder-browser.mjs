@@ -446,15 +446,26 @@ ${
       sessionId: formSession,
       formId: formFixture.id,
     });
-    if (layoutProvider)
-      await runChatLayoutPass(page, {
-        origin,
-        cookie,
-        token: session.token,
-        sessionId: formSession,
-        ownerName: session.user.displayName,
-        withSearchSource: Boolean(sourceWorkspace),
-      });
+    if (layoutProvider) {
+      try {
+        await runChatLayoutPass(page, {
+          origin,
+          cookie,
+          token: session.token,
+          sessionId: formSession,
+          ownerName: session.user.displayName,
+          withSearchSource: Boolean(sourceWorkspace),
+        });
+      } catch (error) {
+        if (archive)
+          console.error("Synthetic layout provider state:", {
+            requestedSource: archive.requested,
+            deliveredSource: archive.delivered,
+            operations: archive.operations.length,
+          });
+        throw error;
+      }
+    }
     if (archive) {
       assert.equal(
         archive.delivered,

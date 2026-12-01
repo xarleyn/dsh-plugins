@@ -58,7 +58,7 @@ describe("Host Typert Gateway integration", () => {
     });
 
     // Every in-process caller names its Peer explicitly since Host 0.2.1.
-    const peer = new Peer(ctx.root, { principal: { kind: "owner" } });
+    const peer = new Peer(ctx, { principal: { kind: "owner" } });
     try {
       const created = (await ctx.typertGateway.invoke({
         peer,

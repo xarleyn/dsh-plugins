@@ -22,7 +22,7 @@ export interface QaTurnNoticeProps {
    * `<main>` can hear it. Both are optional — a stand that reads the stack on
    * its own needs neither.
    */
-  readonly rootRef?: RefObject<HTMLDivElement>;
+  readonly rootRef?: RefObject<HTMLDivElement | null>;
   readonly onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
 }
 

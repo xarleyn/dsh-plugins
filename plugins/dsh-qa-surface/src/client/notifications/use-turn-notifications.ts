@@ -131,7 +131,7 @@ export function useQaTurnNotifications(
     onSwitch: (sessionId: string) => void;
     enabled: boolean;
     desktop: boolean;
-  }>();
+  }>(undefined);
   const [prefs, setPrefs] = useState<QaNotificationPrefs>(() =>
     readNotificationPrefs(storage, storageKey),
   );

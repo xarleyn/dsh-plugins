@@ -1,3 +1,4 @@
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
 import { Context } from "@deepseek-ai/cordis";
 import type SettingsForms from "@deepseek-ai/dsh-settings";
 import {
@@ -53,6 +54,7 @@ class MemorySettings {
 async function mountedContext(config: Record<string, unknown> = {}) {
   const ctx = new Context();
   const settings = new MemorySettings();
+  await ctx.plugin(SessionProjections);
   await ctx.plugin(SystemPrompt);
   await ctx.plugin((host: Context) => {
     host.provide("settings", settings as unknown as SettingsForms);
@@ -167,6 +169,7 @@ describe("entry config as the live settings namespace", () => {
 
   it("fails clearly when no settings provider is mounted", async () => {
     const ctx = new Context();
+    await ctx.plugin(SessionProjections);
     await ctx.plugin(SystemPrompt);
     await ctx.plugin(PromptFirewall);
     await expect(

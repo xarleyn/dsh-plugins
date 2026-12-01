@@ -10,6 +10,8 @@ export function registerQaOidcRoute(
   return webServer.register({
     kind: "exact",
     path: new URL(config.accounts.oidc.redirectUri).pathname,
+    // The provider returns with an OIDC transaction, before a QA session exists.
+    auth: "anonymous",
     handler: async (request, response) => {
       const headers = {
         "cache-control": "no-store",

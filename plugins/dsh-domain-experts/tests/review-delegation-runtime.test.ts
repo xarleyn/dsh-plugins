@@ -7,10 +7,7 @@ import { call, harnessOf } from "./tools.helpers.js";
 import { ToolCallId } from "@deepseek-ai/dsh-llm";
 import { createScope, type Scope } from "@deepseek-ai/dsh-scope";
 import ToolsService from "@deepseek-ai/dsh-tools";
-import {
-  executeToolBatch,
-  ToolExecutionPipeline,
-} from "@deepseek-ai/dsh-tools/pipeline";
+import { NativeToolRegistry } from "@deepseek-ai/dsh-tools/pipeline";
 import {
   installForegroundReview,
   installReviewToolPolicy,
@@ -43,6 +40,7 @@ async function harness(
     },
   });
   new ToolsService(ctx);
+  ctx.tools.setRoot(new NativeToolRegistry());
   const terminal = deferred<Terminal>();
   const dispose = vi.fn(async () => {
     if (options.cancelOnDispose)
@@ -127,20 +125,17 @@ async function harness(
     names = ["verify_source"],
     parallel = 1,
   ) =>
-    executeToolBatch(
-      {
-        calls: names.map((name, i) => ({
-          type: "tool-call" as const,
-          id: ToolCallId(`call-${i}`),
-          name,
-          arguments: "{}",
-        })),
-        signal,
-        agent,
-      },
-      new ToolExecutionPipeline(ctx),
-      () => parallel,
-    );
+    ctx.tools.execute({
+      calls: names.map((name, i) => ({
+        type: "tool-call" as const,
+        id: ToolCallId(`call-${i}`),
+        name,
+        arguments: "{}",
+      })),
+      signal,
+      agent,
+      maxParallelToolCalls: parallel,
+    });
   return {
     ctx,
     scope,

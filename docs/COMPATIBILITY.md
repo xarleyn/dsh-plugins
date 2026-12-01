@@ -1,8 +1,13 @@
 # Compatibility policy
 
-The workspace builds against DeepSeek Harness `0.2.2-rc.5`, Cordis `4.1.0`
-and Schemastery `3.19.0`. Running this Harness release requires Node
-`>=24.9.0`. The plugin workspace uses the pnpm version in its root manifest.
+The workspace builds against DeepSeek Harness `0.2.3-alpha.3`, Cordis
+`4.2.0-alpha.2`, Schemastery `3.20.0-alpha.2` and React `19.3.1`. Running
+this Harness release requires Node `^24.22.3 || >=26.13.1`. The plugin
+workspace uses the pnpm version in its root manifest.
+
+QA Surface uses the new tool registry and the extended LLM provider uses the
+new credentials and attachment APIs. Those plugin builds require Harness
+`0.2.3-alpha.3` or later in the 0.2 line.
 
 Every publishable plugin carries `compatibility.json`. Its `node` value must
 exactly match `package.json#engines.node`, and the repository package-hygiene
@@ -21,11 +26,11 @@ and release decision.
 `pnpm-workspace.yaml` defines two DSH catalogs:
 
 - `catalog:dsh` contains the compatible peer ranges shipped in public package
-  manifests. Cordis accepts `~4.0.4 || ~4.1.0`. The shared DSH range names the
-  tested 0.2.1 and 0.2.2 release candidates explicitly because npm excludes
-  prereleases on a different version tuple from an ordinary range. Plugins
-  that use the new delegation, session or LLM failure APIs set their own peer
-  floor at `0.2.2-rc.3`.
+  manifests. Cordis accepts `~4.0.4 || ~4.1.0 || ~4.2.0-alpha.2`. The shared
+  DSH range names the 0.2.1 and 0.2.2 release candidates and 0.2.3 alpha
+  explicitly because npm excludes prereleases on another version tuple from
+  an ordinary range. Plugins that require specific Harness APIs set their
+  own peer floor.
 - `catalog:dsh-dev` contains exact versions used by local builds and CI.
 
 `catalog:runtime` is not a DSH catalog: it holds a third-party runtime range that

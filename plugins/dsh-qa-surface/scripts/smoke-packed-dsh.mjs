@@ -1097,15 +1097,17 @@ try {
     );
   }
   const pwaManifest = await fetch(`${origin}/qa/_pwa/manifest.webmanifest`);
+  const manifestType = pwaManifest.headers.get("content-type");
+  const hasPwaBootstrap = qaHtml.includes('src="/qa/_pwa/bootstrap.js"');
   if (
     !pwaManifest.ok ||
-    !pwaManifest.headers
-      .get("content-type")
-      ?.includes("application/manifest+json") ||
+    !manifestType?.includes("application/manifest+json") ||
     (await pwaManifest.json()).start_url !== "/qa" ||
-    !qaHtml.includes('src="/qa/_pwa/bootstrap.js"')
+    !hasPwaBootstrap
   ) {
-    throw new Error("The packed QA app did not advertise its own launch entry");
+    throw new Error(
+      `The packed QA launch entry is missing: manifest status=${pwaManifest.status} type=${manifestType} bootstrap=${hasPwaBootstrap}`,
+    );
   }
   const graph = bootGraph(qaHtml);
   const packageName = "@yadsh/dsh-qa-surface";

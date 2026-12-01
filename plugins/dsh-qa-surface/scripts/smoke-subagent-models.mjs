@@ -255,15 +255,24 @@ export async function runSubagentModelsPass(options) {
       token: user.token,
       input: { label: "Subagent smoke", scopes: ["ask"] },
     });
+    const requestBody = JSON.stringify({
+      message: "Run the synthetic selected-model subagent check.",
+    });
+    const unauthenticated = await fetch(`${origin}/qa/api/ask`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: requestBody,
+      signal: globalThis.AbortSignal.timeout(15000),
+    });
+    assert.equal(unauthenticated.status, 401);
+    await unauthenticated.body?.cancel();
     const result = await fetch(`${origin}/qa/api/ask`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${service.token}`,
       },
-      body: JSON.stringify({
-        message: "Run the synthetic selected-model subagent check.",
-      }),
+      body: requestBody,
       signal: globalThis.AbortSignal.timeout(45000),
     });
     const body = await result.text();

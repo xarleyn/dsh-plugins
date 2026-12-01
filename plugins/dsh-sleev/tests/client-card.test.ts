@@ -70,43 +70,51 @@ function cardProps(
   } as unknown as Parameters<typeof SleevSettingsCard>[0];
 }
 
-const render = (over: Parameters<typeof cardProps>[0] = {}) =>
-  SleevSettingsCard(cardProps(over)) as ReactElement;
+type RenderedElement = ReactElement<Record<string, unknown>>;
+type FieldElement = ReactElement<{
+  children: RenderedElement;
+  state: SleevSettingsFieldState;
+  invalidLabel?: string;
+}>;
 
-function childrenOf(node: ReactElement): ReactElement[] {
+const render = (over: Parameters<typeof cardProps>[0] = {}) =>
+  SleevSettingsCard(cardProps(over)) as RenderedElement;
+
+function childrenOf(node: RenderedElement): RenderedElement[] {
   const kids: unknown = node.props.children;
-  if (Array.isArray(kids)) return kids.filter(isValidElement);
-  return isValidElement(kids) ? [kids] : [];
+  if (Array.isArray(kids))
+    return kids.filter(isValidElement<Record<string, unknown>>);
+  return isValidElement<Record<string, unknown>>(kids) ? [kids] : [];
 }
 
-function fieldNode(card: ReactElement, testId: string): ReactElement {
+function fieldNode(card: RenderedElement, testId: string): FieldElement {
   const node = childrenOf(card).find((child) => child.props.testId === testId);
   if (!isValidElement(node)) throw new Error(`missing field ${testId}`);
-  return node as ReactElement;
+  return node as FieldElement;
 }
 
-function footer(card: ReactElement): ReactElement {
+function footer(card: RenderedElement): RenderedElement {
   const node = childrenOf(card).find(
     (child) => child.props.className === "dsh-sleev-footer",
   );
   if (!isValidElement(node)) throw new Error("missing footer");
-  return node as ReactElement;
+  return node as RenderedElement;
 }
 
-function button(card: ReactElement, testId: string): ReactElement {
+function button(card: RenderedElement, testId: string): RenderedElement {
   const node = childrenOf(footer(card)).find(
     (child) => child.props["data-testid"] === testId,
   );
   if (!isValidElement(node)) throw new Error(`missing button ${testId}`);
-  return node as ReactElement;
+  return node as RenderedElement;
 }
 
 /** Every element the body renders, including the nested ones it draws itself. */
-function elementsOf(node: ReactElement): ReactElement[] {
+function elementsOf(node: RenderedElement): RenderedElement[] {
   return [node, ...childrenOf(node).flatMap(elementsOf)];
 }
 
-function classesOf(node: ReactElement): string[] {
+function classesOf(node: RenderedElement): string[] {
   return elementsOf(node)
     .map((element) => element.props.className)
     .filter((name): name is string => typeof name === "string");
@@ -263,7 +271,7 @@ describe("Sleev settings card render", () => {
     });
     expect(loading.props["data-testid"]).toBe("sleev-row-config");
     expect(childrenOf(loading)).toHaveLength(1);
-    const loadingLine = childrenOf(loading)[0] as ReactElement;
+    const loadingLine = childrenOf(loading)[0] as RenderedElement;
     expect(loadingLine.type).toBe("p");
     expect(loadingLine.props["data-testid"]).toBe("sleev-loading");
     expect(loadingLine.props.className).toBe("dsh-sleev-loading");
@@ -277,7 +285,7 @@ describe("Sleev settings card render", () => {
       state: cardState({ status: "unavailable", writable: false }),
     });
     expect(childrenOf(unavailable)).toHaveLength(1);
-    const reason = childrenOf(unavailable)[0] as ReactElement;
+    const reason = childrenOf(unavailable)[0] as RenderedElement;
     expect(reason.props["data-testid"]).toBe("sleev-no-settings");
     expect(reason.props.className).toBe("dsh-sleev-no-settings");
     expect(reason.props.children).toBe("t:noSettings");

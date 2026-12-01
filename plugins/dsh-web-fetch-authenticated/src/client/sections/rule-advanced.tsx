@@ -6,6 +6,7 @@
  * @module client/sections/rule-advanced
  */
 
+import type { JSX } from "react";
 import type { RedirectMode } from "../../types.js";
 import { Field } from "./common.js";
 import type { RuleDraft } from "./rule-draft.js";

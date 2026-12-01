@@ -417,7 +417,8 @@ gate_install() {
   # $1 = rel dir, $2 = package name, $3 = target tgz path
   local rel="$1" name="$2" tgz="$3"
   local work deps_dir install_dir dir_rel dep_name dep_tgz dep_tgz_base npm_log
-  local -a dep_install_args=()
+  local framework range
+  local -a dep_install_args=() host_install_args=()
   new_workdir
   work="$WORK_DIR"
   deps_dir="$work/deps"
@@ -461,7 +462,20 @@ gate_install() {
 EOF
 
   npm_log="$install_dir/npm-install.log"
+  # Model the Host when the workspace builds against prerelease framework peers.
+  # Without root requests npm can select stable framework versions for a
+  # companion tarball even when the Harness release needs prerelease versions.
+  for framework in @deepseek-ai/{cordis,cordis-plugin-group,cordis-plugin-include,cordis-plugin-loader,schemastery}; do
+    range="$(jsonq "$REPO_ROOT/package.json" "pnpm.overrides.$framework")"
+    case "$range" in
+      *-alpha.*|*-rc.*)
+        host_install_args+=("$framework@$range")
+        info "installing pinned Host framework $framework@$range"
+        ;;
+    esac
+  done
   if npm_install_with_retry "$install_dir" "$npm_log" \
+       ${host_install_args[@]+"${host_install_args[@]}"} \
        ${dep_install_args[@]+"${dep_install_args[@]}"} "./$tgz_base"; then
     ok "gate 7 — npm install from tarball succeeded"
   else

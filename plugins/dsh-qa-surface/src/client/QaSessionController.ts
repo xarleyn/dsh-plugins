@@ -1515,6 +1515,7 @@ export class QaSessionController {
       if (!result.ok) throw new Error("The Host refused to create the branch.");
       this.accounts?.onSessionCreated(result.value);
       this.chats.addChat(result.value);
+      this.chatsRevision += 1;
       if (
         this.disposed ||
         operation !== this.generation ||
@@ -2256,6 +2257,8 @@ export class QaSessionController {
         this.chatSessionId = String(binding.session.sessionId);
         this.viewingSubagent = null;
         this.chats.addChat(String(binding.session.sessionId));
+        // The catalog row can render before admission adds it to our index.
+        this.chatsRevision += 1;
         this.accounts?.onSessionCreated(String(binding.session.sessionId));
       }
     } catch (error) {

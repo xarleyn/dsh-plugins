@@ -62,7 +62,7 @@
     "@deepseek-ai/dsh-client-ui-settings": "catalog:dsh",
     "@deepseek-ai/dsh-client-ui-slots": "catalog:dsh",
     "@deepseek-ai/dsh-settings": "catalog:dsh",
-    "react": "^18.2.0",
+    "react": "^18.2.0 || ^19.3.1",
     "@deepseek-ai/dsh-tools": "catalog:dsh",
     "@deepseek-ai/schemastery": "catalog:dsh"
   },

@@ -271,30 +271,47 @@ export async function runFormBrowserPass({
   await capture("files-phone-dark");
   await page.setViewportSize({ width: 1280, height: 900 });
   await chooseProfileTheme(page, "Светлая тема");
-  await required
-    .getByLabel("Прикрепить файлы: Техническое задание", { exact: true })
-    .setInputFiles({
-      name: "requirements.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("Original requirements"),
-    });
+  const upload = async (input, name, contents) => {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname === "/api/qa-chat-upload" &&
+          r.request().method() === "POST",
+        { timeout: 15000 },
+      ),
+      input.setInputFiles({
+        name,
+        mimeType: "text/plain",
+        buffer: Buffer.from(contents),
+      }),
+    ]);
+    if (!response.ok()) {
+      const { error } = await response.json();
+      assert.fail(`${name}: upload HTTP ${response.status()} (${error?.code})`);
+    }
+  };
+  await upload(
+    required.getByLabel("Прикрепить файлы: Техническое задание", {
+      exact: true,
+    }),
+    "requirements.txt",
+    "Original requirements",
+  );
   await required.getByText(/Загружен · Версия 1/u).waitFor({ timeout: 15000 });
-  await required
-    .getByLabel("Заменить requirements.txt", { exact: true })
-    .setInputFiles({
-      name: "requirements-v2.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("Updated requirements for review"),
-    });
+  await upload(
+    required.getByLabel("Заменить requirements.txt", { exact: true }),
+    "requirements-v2.txt",
+    "Updated requirements for review",
+  );
   await required.getByText(/Загружен · Версия 2/u).waitFor({ timeout: 15000 });
   const extra = form.getByRole("group", { name: /Дополнительные материалы/u });
-  await extra
-    .getByLabel("Прикрепить файлы: Дополнительные материалы", { exact: true })
-    .setInputFiles({
-      name: "notes.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("Optional notes"),
-    });
+  await upload(
+    extra.getByLabel("Прикрепить файлы: Дополнительные материалы", {
+      exact: true,
+    }),
+    "notes.txt",
+    "Optional notes",
+  );
   await extra.getByText(/Загружен · Версия 1/u).waitFor({ timeout: 15000 });
   await extra
     .getByRole("button", { name: "Убрать notes.txt из пункта", exact: true })

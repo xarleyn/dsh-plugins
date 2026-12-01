@@ -55,14 +55,14 @@
     "@yadsh/dsh-plugin-log": "workspace:^"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-client-ui-plugin-manager": ">=0.2.2-rc.3 <0.3.0-0",
-    "@deepseek-ai/dsh-client-ui-renderer": ">=0.2.2-rc.3 <0.3.0-0",
-    "@deepseek-ai/dsh-client-ui-settings": ">=0.2.2-rc.3 <0.3.0-0",
-    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.2-rc.3 <0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": ">=0.2.2-rc.3 <0.3.0-0 || 0.2.3-alpha.3",
+    "@deepseek-ai/dsh-client-ui-renderer": ">=0.2.2-rc.3 <0.3.0-0 || 0.2.3-alpha.3",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.2.2-rc.3 <0.3.0-0 || 0.2.3-alpha.3",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.2-rc.3 <0.3.0-0 || 0.2.3-alpha.3",
     "@deepseek-ai/cordis": "catalog:dsh",
-    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.3 <0.3.0-0",
+    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.3 <0.3.0-0 || 0.2.3-alpha.3",
     "@deepseek-ai/schemastery": "catalog:dsh",
-    "@deepseek-ai/dsh-scope": ">=0.2.2-rc.3 <0.3.0-0"
+    "@deepseek-ai/dsh-scope": ">=0.2.2-rc.3 <0.3.0-0 || 0.2.3-alpha.3"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-client-ui-plugin-manager": "catalog:dsh-dev",

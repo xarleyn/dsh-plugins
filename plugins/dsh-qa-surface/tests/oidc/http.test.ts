@@ -54,7 +54,11 @@ describe("QA OIDC callback route", () => {
     const f = fixture();
     await f.run("GET");
     expect(f.register).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "exact", path: "/qa/oidc/callback" }),
+      expect.objectContaining({
+        kind: "exact",
+        path: "/qa/oidc/callback",
+        auth: "anonymous",
+      }),
     );
     expect(f.response.writeHead).toHaveBeenCalledWith(
       302,
