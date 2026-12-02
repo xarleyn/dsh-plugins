@@ -295,6 +295,7 @@ export function DraftSidebarView({
             ref: menuRef,
             className: "dsd-menu",
             role: "menu",
+            "data-testid": `draft-sessions-menu-${surface}`,
             style:
               menuPosition === undefined
                 ? { visibility: "hidden", top: 0, right: 0 }
@@ -317,6 +318,7 @@ export function DraftSidebarView({
                     {
                       type: "button",
                       className: "dsd-menu-item",
+                      "data-testid": "draft-sessions-cancel-delete",
                       onClick: () => setConfirmingId(undefined),
                     },
                     "Cancel",
@@ -326,6 +328,7 @@ export function DraftSidebarView({
                     {
                       type: "button",
                       className: "dsd-menu-item",
+                      "data-testid": "draft-sessions-confirm-delete",
                       "data-danger": true,
                       onClick: () => run(menuDraft, () => onDelete(menuDraft)),
                     },
@@ -342,6 +345,7 @@ export function DraftSidebarView({
                     type: "button",
                     className: "dsd-menu-item",
                     role: "menuitem",
+                    "data-testid": "draft-sessions-rename",
                     onClick: () => beginRename(menuDraft),
                   },
                   "Rename",
@@ -352,6 +356,7 @@ export function DraftSidebarView({
                     type: "button",
                     className: "dsd-menu-item",
                     role: "menuitem",
+                    "data-testid": "draft-sessions-duplicate",
                     onClick: () => run(menuDraft, () => onDuplicate(menuDraft)),
                   },
                   "Duplicate",
@@ -362,6 +367,7 @@ export function DraftSidebarView({
                     type: "button",
                     className: "dsd-menu-item",
                     role: "menuitem",
+                    "data-testid": "draft-sessions-delete",
                     "data-danger": true,
                     onClick: () => setConfirmingId(menuDraft.id),
                   },
@@ -378,6 +384,7 @@ export function DraftSidebarView({
       {
         className: "dsd-panel",
         "data-surface": surface,
+        "data-testid": `draft-sessions-panel-${surface}`,
         "aria-label": "Draft sessions",
       },
       createElement(
@@ -389,6 +396,7 @@ export function DraftSidebarView({
           {
             type: "button",
             className: "dsd-add",
+            "data-testid": "draft-sessions-add",
             "aria-label": "New draft",
             disabled: creating,
             onClick: createDraft,
@@ -417,6 +425,7 @@ export function DraftSidebarView({
               tabIndex: activeId === draft.id ? 0 : -1,
               "aria-selected": selected,
               "aria-label": `${rowTitle(draft)}, Draft`,
+              "data-testid": `draft-sessions-row-${draft.id}`,
               "data-selected": selected,
               "data-state": draft.state,
               "data-menu": menuOpen,
@@ -475,6 +484,7 @@ export function DraftSidebarView({
             editing
               ? createElement("input", {
                   className: "dsd-rename",
+                  "data-testid": "draft-sessions-title-input",
                   value: renameText,
                   autoFocus: true,
                   "aria-label": "Draft title",
@@ -522,6 +532,7 @@ export function DraftSidebarView({
                   },
                   type: "button",
                   className: "dsd-menu-button",
+                  "data-testid": "draft-sessions-row-actions",
                   "aria-label": `Actions for ${rowTitle(draft)}`,
                   "aria-expanded": menuOpen,
                   disabled,

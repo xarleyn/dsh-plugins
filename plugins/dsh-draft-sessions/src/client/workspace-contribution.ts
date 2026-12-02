@@ -344,6 +344,7 @@ function createDraftFooterAction(
         {
           type: "button",
           className: "dsd-footer-trigger",
+          "data-testid": "draft-sessions-footer-toggle",
           "aria-label": `Drafts (${drafts.length})`,
           "aria-expanded": open,
           onClick: () => setOpen((value) => !value),

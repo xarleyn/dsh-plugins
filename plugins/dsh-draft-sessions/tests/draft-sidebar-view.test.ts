@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -142,9 +143,10 @@ describe("draft sidebar view", () => {
   it("portals the row menu outside the scrolling draft panel", () => {
     render(createElement(DraftSidebarView, props()));
 
-    fireEvent.click(screen.getByRole("button", { name: "Actions for Task a" }));
+    const row = screen.getByTestId("draft-sessions-row-a");
+    fireEvent.click(within(row).getByTestId("draft-sessions-row-actions"));
 
-    const menu = screen.getByRole("menu");
+    const menu = screen.getByTestId("draft-sessions-menu-inline");
     expect(menu.parentElement).toBe(document.body);
     expect(
       screen.getByRole("region", { name: "Draft sessions" }).contains(menu),
