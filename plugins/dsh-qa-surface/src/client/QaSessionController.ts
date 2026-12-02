@@ -2116,11 +2116,13 @@ export class QaSessionController {
       allowCompatibilityReadOnly = false,
     } = options;
     const retainAttemptedAt = Date.now();
+    const retention = {
+      source: QA_SURFACE_SESSION_SOURCE,
+      facets: { conversation: true },
+    } as const;
     let reference: SessionReference;
     try {
-      reference = this.sessions.retain(id as SessionId, {
-        source: QA_SURFACE_SESSION_SOURCE,
-      });
+      reference = this.sessions.retain(id as SessionId, retention);
     } catch (error) {
       if (this.catalogLists(id)) {
         // The catalog of this browser already names the session, so the Host
@@ -2144,9 +2146,7 @@ export class QaSessionController {
       // The row is here, so a refusal now answers a catalog that lists the
       // session: a different fact than the race, and the caller reads it as it
       // stands rather than as the stale refusal of the window before.
-      reference = this.sessions.retain(id as SessionId, {
-        source: QA_SURFACE_SESSION_SOURCE,
-      });
+      reference = this.sessions.retain(id as SessionId, retention);
     }
     let binding: SessionBinding | undefined = this.sessions.binding(
       id as SessionId,
