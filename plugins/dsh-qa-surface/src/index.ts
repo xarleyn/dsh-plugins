@@ -745,22 +745,25 @@ export class QaSurface extends TypertRemoteService {
       },
       "dsh-qa-surface.chat-sharing",
     );
-    ctx.inject(["typertGateway", "connection"], () => {
-      const dispose = installQaNativeFence(
-        ctx,
-        () => this.getConfig().accounts.enabled,
-      );
-      const disposeUploads = installQaChatUploads(
-        ctx,
-        () => this.sharing(),
-        (token, id) => this.secureSession(token, id),
-        this.formAttachments,
-      );
-      return async () => {
-        dispose();
-        await disposeUploads();
-      };
-    });
+    ctx.inject(
+      ["typertGateway", "connection", "connection.authentication"],
+      (transportCtx) => {
+        const dispose = installQaNativeFence(
+          transportCtx,
+          () => this.getConfig().accounts.enabled,
+        );
+        const disposeUploads = installQaChatUploads(
+          transportCtx,
+          () => this.sharing(),
+          (token, id) => this.secureSession(token, id),
+          this.formAttachments,
+        );
+        return async () => {
+          dispose();
+          await disposeUploads();
+        };
+      },
+    );
     this.integration = new QaIntegrationService({
       getConfig: () => this.getConfig(),
       accounts: () => this.accountRemotes.resolve(this.getConfig()),
