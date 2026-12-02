@@ -2,6 +2,7 @@ import type { Agent } from "@deepseek-ai/dsh-agent";
 import { describe, expect, it, vi } from "vitest";
 import { QaRequestScheduler } from "../../src/request-scheduler.js";
 import { fakeContext } from "../helpers/context-fakes.js";
+import { QA_QUEUE_UNLOADED } from "../../src/shared/request-queue-failure.js";
 
 function agent(id: string): Agent {
   return { id, status: "running", session: { id } } as unknown as Agent;
@@ -241,6 +242,56 @@ describe("server request admission", () => {
     await pending;
     expect(second).toHaveBeenCalledOnce();
     dispose();
+  });
+
+  it("settles a rejected wait once with its RPC identity and leaves already admitted work alone", async () => {
+    const f = fixture(1);
+    const ctx = fakeContext();
+    const dispose = f.queue.install(ctx.context);
+    const active = f.request("active");
+    const waiting = agent("waiting");
+    f.roots.push(waiting);
+    await active.ready;
+    const model = vi.fn();
+    const pre = ctx.handler("agent/pre-step") as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    const abort = new AbortController();
+    const terminal = vi.fn();
+    const pending = pre(
+      {
+        agent: waiting,
+        signal: abort.signal,
+        step: 1,
+        messages: [{ source: { kind: "user", rpcId: "request-demo" } }],
+      },
+      model,
+    ).catch(terminal);
+    expect(f.queue.status("waiting")).toMatchObject({
+      waiting: true,
+      active: 1,
+    });
+    dispose();
+    dispose();
+    abort.abort();
+    await pending;
+    expect(terminal).toHaveBeenCalledOnce();
+    expect(terminal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        failure: expect.objectContaining({
+          code: QA_QUEUE_UNLOADED,
+          requestId: "request-demo",
+        }),
+      }),
+    );
+    expect(f.queue.status()).toMatchObject({ queued: 0, active: 0 });
+    expect(model).not.toHaveBeenCalled();
+    await pre(
+      { agent: active.agent, signal: active.abort.signal, step: 2 },
+      model,
+    );
+    expect(model).toHaveBeenCalledOnce();
+    expect(active.abort.signal.aborted).toBe(false);
   });
 });
 

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import {
+  copyFile,
   mkdtemp,
   mkdir,
   readFile,
@@ -9,7 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runHistoryBrowserPass } from "./smoke-history-browser.mjs";
 import { runLanPass } from "./smoke-lan.mjs";
@@ -64,6 +65,9 @@ if (reviewDockOnly && !withBrowser)
 const maintenanceOnly = process.argv.includes("--maintenance");
 if (maintenanceOnly && !withBrowser)
   throw new Error("--maintenance requires --browser");
+const roleQueueSlotsOnly = process.argv.includes("--role-queue-slots");
+if (roleQueueSlotsOnly && !withBrowser)
+  throw new Error("--role-queue-slots requires --browser");
 const fileWriteSettingsOnly = process.argv.includes("--file-write-settings");
 const toolLoopSettingsOnly = process.argv.includes("--tool-loop-settings");
 const discoverySettingsOnly = process.argv.includes(
@@ -852,17 +856,25 @@ try {
     join(toolDirectory, "pnpm-workspace.yaml"),
     'packages:\n  - .\nminimumReleaseAgeExclude:\n  - "@deepseek-ai/*"\nallowBuilds:\n  "@deepseek-ai/dsh-subprocess-local": true\n  "@google/genai": true\n  koffi: true\n  "node-pty": true\n  protobufjs: true\n',
   );
-  await run("pnpm", ["pack", "--pack-destination", packageDirectory], {
-    cwd: repo,
-  });
+  const qaTarball = process.env.DSH_QA_SMOKE_TARBALL;
+  if (qaTarball)
+    await copyFile(qaTarball, join(packageDirectory, basename(qaTarball)));
+  else
+    await run("pnpm", ["pack", "--pack-destination", packageDirectory], {
+      cwd: repo,
+    });
   const tarballs = (await readdir(packageDirectory)).filter((name) =>
     name.endsWith(".tgz"),
   );
   if (tarballs.length !== 1)
     throw new Error("pack did not produce exactly one tarball");
-  await run("pnpm", ["pack", "--pack-destination", supportDirectory], {
-    cwd: join(repo, "..", "..", "packages", "plugin-kit"),
-  });
+  const supportTarball = process.env.DSH_QA_SMOKE_PLUGIN_KIT_TARBALL;
+  if (supportTarball)
+    await copyFile(supportTarball, join(supportDirectory, basename(supportTarball)));
+  else
+    await run("pnpm", ["pack", "--pack-destination", supportDirectory], {
+      cwd: join(repo, "..", "..", "packages", "plugin-kit"),
+    });
   const supportTarballs = (await readdir(supportDirectory)).filter((name) =>
     name.endsWith(".tgz"),
   );
@@ -896,7 +908,8 @@ try {
             toolLoopSettingsOnly ||
             answerModesOnly ||
             reviewDockOnly ||
-            maintenanceOnly
+            maintenanceOnly ||
+            roleQueueSlotsOnly
           ) || !/_API_KEY$/u.test(name),
       ),
     ),
@@ -904,6 +917,23 @@ try {
     ...(formReaderOnly && { DSH_QA_READER_KEY: "local-reader-fixture" }),
     ...(liveModels && { QA_MODEL_FIXTURE_KEY: "local-model-fixture" }),
   };
+  const profileWorkspacePath = join(dshHome, "profiles", "web", "pnpm-workspace.yaml");
+  const supportSpec = `file:${join(supportDirectory, supportTarballs[0]).replaceAll("\\", "/")}`;
+  const releaseDependencies = process.env.DSH_QA_SMOKE_DEPENDENCIES;
+  if (releaseDependencies) {
+    await run(process.execPath, [dshBin, "plugin", "--profile", "web", "list", "--depth", "0"], {
+      cwd: workspacePath,
+      env: dshEnv,
+    });
+    const workspace = await readFile(profileWorkspacePath, "utf8");
+    const overrides = [`  "@yadsh/dsh-plugin-kit": ${JSON.stringify(supportSpec)}`];
+    for (const [name, version] of [["dsh-audit-core", "0.1.4"], ["dsh-audit-ui", "0.1.5"], ["dsh-documents", "0.9.4"]]) {
+      const archive = join(releaseDependencies, `yadsh-${name}-${version}.tgz`);
+      if (!(await stat(archive)).isFile()) throw new Error(`Missing archive for ${name}`);
+      overrides.push(`  "@yadsh/${name}": ${JSON.stringify(`file:${archive.replaceAll("\\", "/")}`)}`);
+    }
+    await writeFile(profileWorkspacePath, `${workspace.trimEnd()}\n\noverrides:\n${overrides.join("\n")}\n`);
+  }
   await run(
     process.execPath,
     [
@@ -934,18 +964,13 @@ try {
   // The source catalog ships with this wave; the current registry kit predates
   // it. Use the packed local dependency, including under pnpm 11, which ignores
   // the package.json pnpm.overrides field.
-  const profileWorkspacePath = join(
-    dshHome,
-    "profiles",
-    "web",
-    "pnpm-workspace.yaml",
-  );
-  const profileWorkspace = await readFile(profileWorkspacePath, "utf8");
-  const supportSpec = `file:${join(supportDirectory, supportTarballs[0]).replaceAll("\\", "/")}`;
-  await writeFile(
-    profileWorkspacePath,
-    `${profileWorkspace}\noverrides:\n  "@yadsh/dsh-plugin-kit": ${JSON.stringify(supportSpec)}\n`,
-  );
+  if (!releaseDependencies) {
+    const profileWorkspace = await readFile(profileWorkspacePath, "utf8");
+    await writeFile(
+      profileWorkspacePath,
+      `${profileWorkspace}\noverrides:\n  "@yadsh/dsh-plugin-kit": ${JSON.stringify(supportSpec)}\n`,
+    );
+  }
   await run("pnpm", ["install", "--ignore-scripts", "--no-frozen-lockfile"], {
     cwd: join(dshHome, "profiles", "web"),
   });
@@ -1164,7 +1189,8 @@ try {
     !toolLoopSettingsOnly &&
     !answerModesOnly &&
     !reviewDockOnly &&
-    !maintenanceOnly;
+    !maintenanceOnly &&
+    !roleQueueSlotsOnly;
   if (
     !formReaderOnly &&
     !usageGuideOnly &&
@@ -1173,6 +1199,7 @@ try {
     !chatLayoutOnly &&
     !reviewDockOnly &&
     !maintenanceOnly &&
+    !roleQueueSlotsOnly &&
     !answerModesOnly &&
     !discoverySettingsOnly &&
     !toolLoopSettingsOnly &&
@@ -1261,6 +1288,7 @@ try {
         sourceWorkspace,
         reviewDockOnly,
         maintenanceOnly,
+        roleQueueSlotsOnly,
         dshBin,
         dshEnv,
         root: temporaryRoot,

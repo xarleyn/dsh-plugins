@@ -7,6 +7,7 @@ import { requestWaitStyles } from "./request-wait-styles.js";
 import { historyOrganizationStyles } from "./history-organization-styles.js";
 import { codeSourceStyles } from "./code-source-styles.js";
 import { composerSettingsStyles } from "./composer-settings-styles.js";
+import { composerAnalyticsStyles } from "./composer-analytics-styles.js";
 import { QA_ANSWER_MODES_STYLES } from "./components/QaAnswerModes.js";
 
 /**
@@ -1178,6 +1179,7 @@ ${requestWaitStyles}
 ${historyOrganizationStyles}
 ${codeSourceStyles}
 ${composerSettingsStyles}
+${composerAnalyticsStyles}
 ${KATEX_CSS}
 ${AUDIT_UI_STYLES}`;
 

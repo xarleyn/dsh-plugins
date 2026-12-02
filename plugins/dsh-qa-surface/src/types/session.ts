@@ -446,6 +446,7 @@ export interface QaSessionState {
    * from `queue`, which is the same chat's list of waiting messages.
    */
   readonly requestQueue: QaQueueStatus | null;
+  readonly canRetryQueueAdmission?: boolean;
   /** Slash palette state, keyed to the chat this snapshot describes. */
   readonly slash: QaSlashView;
 }

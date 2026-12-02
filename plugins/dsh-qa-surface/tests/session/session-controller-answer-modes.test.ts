@@ -1,23 +1,104 @@
 import { describe, expect, it, vi } from "vitest";
 import { QaSessionController } from "../../src/client/QaSessionController.js";
 import { resolveConfig } from "../../src/resolve-config.js";
-import { harness } from "../helpers/session-fakes.js";
+import {
+  deferredUpload,
+  fileDraft,
+  harness,
+} from "../helpers/session-fakes.js";
+import { legacy } from "../helpers/conversation-fakes.js";
+import { QA_QUEUE_UNLOADED } from "../../src/shared/request-queue-failure.js";
 import type { QaAnswerMode } from "../../src/shared/answer-modes.js";
 
 async function ready() {
   const world = harness(["saved"]);
   world.stored.set("dsh-qa-surface.session:v1:/qa:session", "saved");
   const prepare = vi.fn(async () => ({ ok: true as const, value: true }));
+  const upload = deferredUpload();
+  upload.settle();
   const controller = new QaSessionController({
     ...world,
     config: resolveConfig({}),
     answerModesApi: { prepare },
+    fileUpload: () => upload.service,
   });
   await controller.ensureSession();
-  return { ...world, prepare, controller };
+  return { ...world, prepare, controller, upload };
 }
 
 describe("request-local answer mode submission", () => {
+  it.each([true, false])(
+    "offers the same attachment only for the matching pre-model refusal (%s)",
+    async (matches) => {
+      const f = await ready();
+      const face = f.faces.get("saved")!;
+      const binding = f.bindings.get("saved")!;
+      const prompt = vi.mocked(face.face.prompt);
+      try {
+        expect(
+          await f.controller.send("Review this file", [
+            fileDraft("Демо отчёт.xlsx"),
+          ]),
+        ).toBe(true);
+        const requestId = prompt.mock.calls[0]![3];
+        const reason = {
+          kind: "error",
+          error: {
+            code: QA_QUEUE_UNLOADED,
+            requestId: matches ? requestId : "another-request",
+          },
+        };
+        const chat = {
+          legacy: legacy({
+            turnEnds: new Map([[1, 3]]),
+            nodes: [
+              {
+                kind: "turn-error",
+                turn: 1,
+                seq: 3,
+                time: 100,
+                code: QA_QUEUE_UNLOADED,
+              },
+            ] as never,
+          }),
+          timeline: {
+            turnOrder: [1],
+            turns: new Map([
+              [1, { turn: 1, status: "closed", end: { data: { reason } } }],
+            ]),
+          },
+        };
+        binding.snapshot.set({
+          ...binding.snapshot.getSnapshot(),
+          views: {
+            get: (target: string) => (target === "chat" ? chat : undefined),
+            grouped: () => undefined,
+          },
+        } as never);
+        binding.target.mock.results[0]?.value.set(undefined);
+        expect(
+          f.controller
+            .getSnapshot()
+            .messages.some(
+              (message) =>
+                message.role === "system" &&
+                message.text.includes("Очередь закрылась"),
+            ),
+        ).toBe(true);
+        expect(Boolean(f.controller.getSnapshot().canRetryQueueAdmission)).toBe(
+          matches,
+        );
+        expect(await f.controller.retryQueueAdmission()).toBe(matches);
+        expect(await f.controller.retryQueueAdmission()).toBe(false);
+        expect(face.prompt).toHaveBeenCalledTimes(matches ? 2 : 1);
+        expect(f.upload.service.upload).toHaveBeenCalledTimes(matches ? 2 : 1);
+        if (matches)
+          expect(prompt.mock.calls[1]?.[0]).toEqual(prompt.mock.calls[0]?.[0]);
+      } finally {
+        f.controller.dispose();
+      }
+    },
+  );
   it("submits modes on a LAN HTTP origin without crypto.randomUUID", async () => {
     const randomValues = crypto.getRandomValues.bind(crypto);
     vi.stubGlobal("crypto", { getRandomValues: randomValues });

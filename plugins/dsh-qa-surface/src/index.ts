@@ -93,6 +93,7 @@ import { QaApprovalGate, type QaExpertModelApproval } from "./approvals.js";
 import { QaAttestationError } from "./attestation.js";
 import { QaFileDeleteGate } from "./qa-tools/file-delete-gate.js";
 import { installQaFileWriteGate } from "./qa-tools/file-write-gate.js";
+import { installMarkdownEditFeedback } from "./qa-tools/markdown-edit-feedback.js";
 import { QaQuestionGate } from "./questions.js";
 import { QaFormStore } from "./forms/store.js";
 import { QaFormService } from "./forms/service.js";
@@ -894,6 +895,10 @@ export class QaSurface extends TypertRemoteService {
     this.approvals.install();
     this.userQuestions.install();
     this.fileDeleteGate.install();
+    ctx.effect(
+      () => installMarkdownEditFeedback(ctx, ownership),
+      "dsh-qa-surface.markdown-edit-feedback",
+    );
     const disposeFileWriteGate = installQaFileWriteGate(
       ctx,
       ownership,
@@ -1195,6 +1200,11 @@ export class QaSurface extends TypertRemoteService {
     return this.integrationPrincipals.resolve(sessionId, userId);
   }
 
+  /** Scoped tool variants use the role's live grants when preparing a model step. */
+  toolAllowedForAgent(agent: Agent, name: string): boolean | undefined {
+    return this.admission.toolAllowedForAgent(agent, name);
+  }
+
   /** Shared credentials use the current role assignment even in an older chat. */
   serviceCredentialRoleForSession(sessionId: string): string | undefined {
     const principal = this.principalForSession(sessionId);
@@ -1215,6 +1225,11 @@ export class QaSurface extends TypertRemoteService {
   /** Admit tools that independently enforce the same QA principal boundary. */
   registerPrincipalScopedTools(names: readonly string[]): () => void {
     return this.admission.registerPrincipalScopedTools(names);
+  }
+
+  /** Host-only handoff from the authenticated file downloader. */
+  admitDownloadedFile(sessionId: string, file: string): string | undefined {
+    return this.admission.grantAttachmentFile(sessionId, file);
   }
 
   /**

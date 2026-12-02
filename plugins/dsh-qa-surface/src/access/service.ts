@@ -1092,61 +1092,34 @@ export class QaAccessService {
   }
 
   /**
-   * The request ceiling one chat's turns fill against: the account's override,
-   * else the role the chat runs under, else the deployment's — the same layers
-   * {@link modelPolicyFor} folds, read per admission rather than once at boot.
+   * Use the chat owner's queue ceiling for both admission and chat status.
    * @param sessionId - the chat whose turn is being admitted or reported.
    */
   queueSlotsFor(sessionId: string): number {
-    return resolveQueueSlots(this.queueLayersFor(sessionId, undefined)).limit;
+    const ownerId = this.options.accounts()?.ownerIdOf(sessionId);
+    return ownerId === undefined
+      ? this.options.config().session.maxActiveRequests
+      : this.queueSlotsForUser(ownerId);
   }
 
   /**
-   * The request ceiling one account's not-yet-created chats ask against: the
-   * pre-send read has a token but no chat to name, so the role layer is the
-   * account's default role.
-   * @param userId - the account the read is for; without one the deployment
-   *   default speaks.
+   * Resolve from the account's current role assignments so draft and existing
+   * chats see the same queue ceiling, including after roles are changed.
    */
   queueSlotsForUser(userId: string): number {
-    return resolveQueueSlots(this.queueLayersFor(undefined, userId)).limit;
-  }
-
-  /**
-   * The named layers behind one chat's ceiling, for the resolver.
-   * @param sessionId - the chat, or nothing for the account-only read.
-   * @param userId - the account whose own chain answers when no chat exists.
-   */
-  private queueLayersFor(
-    sessionId: string | undefined,
-    userId: string | undefined,
-  ): {
-    readonly account?: number | undefined;
-    readonly subrole?: number | undefined;
-    readonly deployment: number;
-  } {
-    const config = this.roles.snapshot();
+    const deployment = this.options.config().session.maxActiveRequests;
     const accounts = this.options.accounts();
-    const ownerId =
-      sessionId !== undefined ? accounts?.ownerIdOf(sessionId) : userId;
-    const assignment =
-      ownerId === undefined || accounts === undefined
-        ? undefined
-        : normalizeUserAccess(accounts.accessOf(ownerId), config);
-    const subroleId =
-      sessionId === undefined
-        ? assignment?.defaultSubrole
-        : (accounts?.sessionAccess(sessionId)?.subroleId ??
-          assignment?.defaultSubrole);
-    return {
-      account: assignment?.maxActiveRequests,
-      subrole:
-        subroleId === undefined
-          ? undefined
-          : config.subroles.find(({ id }) => id === subroleId)
-              ?.maxActiveRequests,
-      deployment: this.options.config().session.maxActiveRequests,
-    };
+    if (accounts === undefined) return deployment;
+    const config = this.roles.snapshot();
+    const assignment = normalizeUserAccess(accounts.accessOf(userId), config);
+    const allowed = new Set(assignment.allowedSubroles);
+    return resolveQueueSlots({
+      account: assignment.maxActiveRequests,
+      subroles: config.subroles
+        .filter(({ id }) => allowed.has(id))
+        .map(({ maxActiveRequests }) => maxActiveRequests),
+      deployment,
+    }).limit;
   }
 
   /**

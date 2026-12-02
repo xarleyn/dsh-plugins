@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type {
   QaCapabilityDescriptor,
   QaCapabilitySelection,
@@ -8,6 +8,7 @@ import type {
 import type { QaAccessApi } from "../types.js";
 import { CapabilityPicker } from "./CapabilityPicker.js";
 import { ModelPolicyEditor } from "./ModelPolicyEditor.js";
+import { QueueSlotsField } from "./QueueSlotsField.js";
 import {
   emptyRole,
   roleEffective,
@@ -44,6 +45,7 @@ export function RoleEditor(props: {
     "general" | "model" | "tools" | "skills" | "effective"
   >("general");
   const [saving, setSaving] = useState(false);
+  const queueSlotsHintId = useId();
   const setSkills = (values: readonly string[]) =>
     setDraft((current) => ({
       ...current,
@@ -177,51 +179,30 @@ export function RoleEditor(props: {
               setDraft({ ...draft, allowedModels })
             }
           />
-          <section data-testid="qa-admin-role-queue-slots">
+          <section
+            className="dsh-qa-role-queue"
+            data-testid="qa-admin-role-queue-slots"
+          >
             <h3>Слоты очереди этой роли</h3>
-            <label
-              className="dsh-qa-role-editor__check"
-              data-testid="qa-admin-role-queue-slots-override"
-            >
-              <input
-                type="checkbox"
-                checked={draft.maxActiveRequests !== undefined}
-                onChange={(event) =>
-                  setDraft((current) =>
-                    event.currentTarget.checked
-                      ? {
-                          ...current,
-                          maxActiveRequests: current.maxActiveRequests ?? 0,
-                        }
-                      : withoutQueueSlots(current),
-                  )
-                }
-              />
-              Переопределить потолок стенда для этой роли
-            </label>
-            {draft.maxActiveRequests === undefined ? null : (
-              <label data-testid="qa-admin-role-queue-slots-field">
-                Максимум одновременных вопросов роли
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  step={1}
-                  data-testid="qa-admin-role-queue-slots-input"
-                  value={draft.maxActiveRequests}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      maxActiveRequests: Number(event.currentTarget.value),
-                    }))
-                  }
-                />
-              </label>
-            )}
-            <p className="dsh-qa-role-skills__hint">
-              Сколько вопросов стенд отвечает сразу, когда ход открывает чат
-              этой роли. 0 снимает потолок для роли; пусто — число развёртывания
-              из настроек «Сессия». Аккаунт со своим числом сильнее роли.
+            <QueueSlotsField
+              label="Лимит одновременных вопросов"
+              inheritLabel="Как в настройках стенда"
+              testId="qa-admin-role-queue-slots"
+              fieldTestId="qa-admin-role-queue-slots-field"
+              describedBy={queueSlotsHintId}
+              value={draft.maxActiveRequests}
+              disabled={saving}
+              onChange={(maxActiveRequests) =>
+                setDraft((current) =>
+                  maxActiveRequests === undefined
+                    ? withoutQueueSlots(current)
+                    : { ...current, maxActiveRequests },
+                )
+              }
+            />
+            <p id={queueSlotsHintId}>
+              Для аккаунта действует самый высокий лимит из его доступных ролей.
+              Личный лимит аккаунта имеет приоритет.
             </p>
           </section>
         </div>

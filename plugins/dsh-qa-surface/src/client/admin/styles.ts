@@ -53,6 +53,11 @@ export const QA_ADMIN_CONSOLE_STYLES = String.raw`
 .dsh-qa-admin__filter{display:flex;flex-direction:column;gap:4px;color:var(--dsw-alias-label-tertiary);font-size:11px}
 .dsh-qa-admin__filter>input,.dsh-qa-admin__filter>select,.dsh-qa-admin__filter>textarea{min-width:170px}
 .dsh-qa-admin__filter>textarea{font-family:inherit;font-size:13px;resize:vertical}
+.dsh-qa-role-queue{display:grid;gap:8px;min-width:0;margin-top:16px;padding-top:16px;border-top:1px solid var(--dsw-alias-border-l2)}
+.dsh-qa-role-queue h3{margin:0;font-size:15px}
+.dsh-qa-role-queue .dsh-qa-admin__filter{width:min(100%,320px);color:var(--dsw-alias-label-secondary);font-size:12px}
+.dsh-qa-role-queue .dsh-qa-admin__filter>select{min-width:0;width:100%;box-sizing:border-box;font-size:14px}
+.dsh-qa-role-queue p{max-width:60ch;margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:1.5}
 .dsh-qa-admin__table{width:100%;border-collapse:collapse;font-size:13px}
 .dsh-qa-admin__table th{position:sticky;top:0;padding:9px 10px;border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-tertiary);font-size:11px;text-align:left;text-transform:uppercase;letter-spacing:.05em}
 .dsh-qa-admin__table td{padding:10px;border-bottom:1px solid var(--dsw-alias-border-l2);vertical-align:top}

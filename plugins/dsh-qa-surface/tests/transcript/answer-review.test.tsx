@@ -142,7 +142,8 @@ describe("current answer review", () => {
     expect(definition.match(event({ ...review, requestSeq: 10 }))?.id).not.toBe(
       definition.match(last)?.id,
     );
-    const matches = [first, last].map((e) => ({
+    const late = event({ ...review, status: "failure" }, undefined, 10);
+    const matches = [first, last, late].map((e) => ({
       event: e,
       location: { kind: "session" },
     }));
@@ -153,6 +154,9 @@ describe("current answer review", () => {
       matches,
       start: matches[0],
     } as unknown as ConversationNodeContext<QaAnswerReview>;
+    expect(definition.update(context as never, matches[2] as never)).toBe(
+      context.state,
+    );
     expect(definition.buildViewNode!(context)).toMatchObject({
       anchorSeq: 9,
       data: { candidateSeq: 8, status: "pass" },

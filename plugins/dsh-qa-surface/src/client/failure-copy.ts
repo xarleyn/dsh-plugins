@@ -1,3 +1,8 @@
+import {
+  QA_QUEUE_UNAVAILABLE,
+  QA_QUEUE_UNLOADED,
+} from "../shared/request-queue-failure.js";
+
 /**
  * QA-facing copy for provider failures, keyed by the stable failure code the
  * host records on retry and turn-end events. Raw provider messages never
@@ -47,6 +52,10 @@ function failureCodeSuffix(code: string | undefined): string {
 export function turnErrorCopy(code: string | undefined): string {
   const suffix = failureCodeSuffix(code);
   switch (code) {
+    case QA_QUEUE_UNLOADED:
+      return "Очередь закрылась, пока запрос ожидал запуска. Запрос к модели не отправлялся.";
+    case QA_QUEUE_UNAVAILABLE:
+      return "Очередь временно недоступна. Запрос к модели не отправлялся.";
     case "TRANSPORT":
     case "STREAM_CLOSED":
     case "TIMEOUT":

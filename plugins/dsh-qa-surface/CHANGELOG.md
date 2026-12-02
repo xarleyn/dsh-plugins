@@ -1,3 +1,77 @@
+## 0.23.6-harness-0.2.3-alpha.3 (2026-12-02)
+
+- Restore account sign-in, transcript rendering and input form polling on Harness 0.2.3-alpha.3.
+- Apply QA tool visibility in the new scoped registry and replace retired models in saved chats when the role allows the replacement.
+
+## 0.23.6 (2026-12-01)
+
+### 🩹 Fixes
+
+- Fix role queue limit editing and offer one selector for the stand default, no limit, or a fixed number of slots. ([](https://github.com/xarleyn/dsh-plugins/commit/))
+  Use the most permissive enabled role limit across an account's chats, with explicit account limits taking priority.
+
+- See context occupancy next to Send and open the session analytics for token usage, cache reads and response timings. ([](https://github.com/xarleyn/dsh-plugins/commit/))
+- Show the verified spreadsheet returned by the identifier matching worker as a ([d45746f9](https://github.com/xarleyn/dsh-plugins/commit/d45746f9))
+  downloadable attachment in chat.
+
+- Revalidate ownership before returning workspace listings and retry shared skill installation after a conflicting file or invalid skill directory is repaired. Align prerelease peers with the tested Harness version so npm can install the package in a clean project. ([7ae9c72d](https://github.com/xarleyn/dsh-plugins/commit/7ae9c72d))
+- Offer explicitly selected archive sources from all of the account's assigned QA roles in the composer. ([3cd9a306](https://github.com/xarleyn/dsh-plugins/commit/3cd9a306))
+- Stop polling owner-only input forms while viewing a subagent transcript and ([0be7f8ba](https://github.com/xarleyn/dsh-plugins/commit/0be7f8ba))
+  reload the forms when returning to the parent chat.
+
+- Install QA Surface from a supported browser and open it in a standalone window. A scoped service worker handles connection loss at the launch page without caching authenticated content. ([fb5dd97d](https://github.com/xarleyn/dsh-plugins/commit/fb5dd97d))
+- Stop repeated subagent model catalog calls and bound model work per QA turn. Preserve collected results and explain guarded stops in the chat. ([9eac135e](https://github.com/xarleyn/dsh-plugins/commit/9eac135e))
+- Improve QA text and button contrast, give chat titles more room, localize audit badges, and simplify completed review status and composer labels. ([891c8e26](https://github.com/xarleyn/dsh-plugins/commit/891c8e26))
+- Remove the floating administrator preview label and keep the exit in the chat header. ([09ea305f](https://github.com/xarleyn/dsh-plugins/commit/09ea305f))
+- Require resolution of every blocking review field. Support a dedicated workbook review route and restore only the QA guidance needed by the current request. ([4d852e59](https://github.com/xarleyn/dsh-plugins/commit/4d852e59))
+- Let administrators grant specific reasoning levels for one model and let users switch between those levels in their chat settings. ([21290018](https://github.com/xarleyn/dsh-plugins/commit/21290018))
+- Widen the reviewer verdict on desktop and render Markdown with preserved line breaks in the summary and findings. ([d0b93be7](https://github.com/xarleyn/dsh-plugins/commit/d0b93be7))
+- Authorize each selected archive operation for its originating message and role. Make granted ordinary documentation tools available on the first question. ([ad7c566d](https://github.com/xarleyn/dsh-plugins/commit/ad7c566d))
+- Keep the active chat open when its access check is interrupted and show the reconnecting status while the server is unavailable. ([8e128221](https://github.com/xarleyn/dsh-plugins/commit/8e128221))
+- Clarify documentation and code tool selectors and report the corrected locator when a missing code path repeats the selected source id. ([e22635e7](https://github.com/xarleyn/dsh-plugins/commit/e22635e7))
+- Ship the QA LAN overlay with support for a concrete Harness listener and TLS. ([839a4ecc](https://github.com/xarleyn/dsh-plugins/commit/839a4ecc))
+- Let owners delete private QA chats from server storage, including their delegated sessions. Preserve independent forks and finish pending erasures after the Host releases its writers. ([0eebc30b](https://github.com/xarleyn/dsh-plugins/commit/0eebc30b))
+- Preserve complete review verdicts and use the same scrollable dialog size for reviews and chat audits. ([5787a75b](https://github.com/xarleyn/dsh-plugins/commit/5787a75b))
+- Expand the default QA guide with steps for selecting answer modes, deciding on deep search, checking sources and leaving feedback on a reply. Explain local preparation and approved external file processing. ([d0d86a6d](https://github.com/xarleyn/dsh-plugins/commit/d0d86a6d))
+- Copy the full session ID from a chat row's actions menu without opening the chat. ([adf4c0c1](https://github.com/xarleyn/dsh-plugins/commit/adf4c0c1))
+- Keep a review opened from feedback attached to the exact answer. Save an optional link to the correction or source material in review history. ([eeb11e39](https://github.com/xarleyn/dsh-plugins/commit/eeb11e39))
+- Reclaim expired form polls in bounded batches. Require a fresh poll after ([dcb1b82a](https://github.com/xarleyn/dsh-plugins/commit/dcb1b82a))
+  session disposal and preserve waiting forms when a browser reconnects.
+
+- Use a bounded native code search helper when the QA container provides it. Keep source authorization and the result contract in the host tool. ([f6428e45](https://github.com/xarleyn/dsh-plugins/commit/f6428e45))
+- Add a composer menu for attachments and role-filtered, per-message search sources. ([81b38790](https://github.com/xarleyn/dsh-plugins/commit/81b38790))
+- Configure repeat detection per tool with result similarity, call thresholds, and model messages in the QA Surface settings card. ([5b359136](https://github.com/xarleyn/dsh-plugins/commit/5b359136))
+- Allow more time for a complete session catalog during personal chat deletion and share one scan across concurrent requests. ([eb252c58](https://github.com/xarleyn/dsh-plugins/commit/eb252c58))
+- Keep pending submissions in their originating chat, restore fixed chats from a subagent transcript, and reuse the session catalog when refreshing delegated activity. ([b861e46c](https://github.com/xarleyn/dsh-plugins/commit/b861e46c))
+- Keep a child chat on the live code catalogue when its parent has no effective ([36f0b3be](https://github.com/xarleyn/dsh-plugins/commit/36f0b3be))
+  source at creation, including when the catalogue is empty. Preserve pinned
+  source IDs across default changes and restarts.
+
+- Find files and directories by full relative path and browse a bounded tree of an explicitly selected source. ([de11d2c4](https://github.com/xarleyn/dsh-plugins/commit/de11d2c4))
+- Open the exact documentation edition reported by search, recover duplicate code source prefixes within the selected checkout, and guide Jira and Confluence requests to skill-granted tools. Align the review summary's status with blocking structured findings and keep supported deliverables when independent review cannot complete. ([06baaa2d](https://github.com/xarleyn/dsh-plugins/commit/06baaa2d))
+- Reduce background chat and form requests, refresh the catalog when users return to the tab, and keep newly created chats available during slow catalog reads. ([6cfebcd2](https://github.com/xarleyn/dsh-plugins/commit/6cfebcd2))
+- Open the independent review verdict and its findings from the answer's review status. ([a9637063](https://github.com/xarleyn/dsh-plugins/commit/a9637063))
+- Read DOC, DOCX and PDF fragments from the selected source with references to the original text block, section, table row or page. Keep repeated extraction results briefly in the isolated reader's memory. ([f55b7d11](https://github.com/xarleyn/dsh-plugins/commit/f55b7d11))
+- Include the original file's modification time and relative path with its verified archive address. ([1bc5ebb3](https://github.com/xarleyn/dsh-plugins/commit/1bc5ebb3))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Show stored per-account memory of enabled domain and review experts in the QA console. Allow authorized maintenance of those records and initially select a namespace that contains notes. ([35fa8ca1](https://github.com/xarleyn/dsh-plugins/commit/35fa8ca1))
+- Let administrators review and publish individual account notes to their expert's common memory. Keep the personal source intact and record the publication in the audit trail. ([01e87d47](https://github.com/xarleyn/dsh-plugins/commit/01e87d47))
+- Use the calling agent's current model for domain experts and require one-time chat-owner approval for a requested change of provider or model. ([d6a7ab6c](https://github.com/xarleyn/dsh-plugins/commit/d6a7ab6c))
+- Add read-only Directus connections for multiple servers, with scoped record lookups, filtered scans that resume after chat compaction, linked file metadata and a manual chat skill. ([816eb8eb](https://github.com/xarleyn/dsh-plugins/commit/816eb8eb))
+- Read audit schema v2 and show producer and auditor details alongside the audited session model. ([bd5e462f](https://github.com/xarleyn/dsh-plugins/commit/bd5e462f))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-domain-experts to 0.7.0
+- Updated @yadsh/dsh-documents to 0.9.4
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+- Updated @yadsh/dsh-audit-core to 0.1.4
+- Updated @yadsh/dsh-audit-ui to 0.1.5
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.23.5 (2026-11-17)
 
 ### 🩹 Fixes

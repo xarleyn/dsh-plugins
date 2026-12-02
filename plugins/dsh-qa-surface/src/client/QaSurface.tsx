@@ -2405,6 +2405,11 @@ export function QaSurface(props: QaSurfaceProps) {
                       }
                       answerModes={answerModes}
                       onAnswerModesChange={setAnswerModes}
+                      analyticsSources={
+                        state.questions.length > 0 || formTakeover
+                          ? undefined
+                          : controller?.sessionAnalyticsSources(state.sessionId)
+                      }
                       placeholder={config.branding.placeholder}
                       quickQuestions={empty ? quickQuestions : NO_QUESTIONS}
                       canSend={state.canSend && !codeSource.blocked}

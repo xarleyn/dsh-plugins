@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { QA_CHANGELOG } from "../../../src/client/components/QaChangelog.js";
+import {
+  QA_CHANGELOG,
+  QA_VERSION,
+} from "../../../src/client/components/QaChangelog.js";
 
 /**
  * The curated changelog grows by hand, one append per card, and an entry runs
@@ -94,9 +97,15 @@ describe("curated changelog shape", () => {
     // the middle puts an old release on top. Compared numerically: as text,
     // "0.10.0" sorts below "0.9.0" and would fail an ordered changelog.
     const versions = QA_CHANGELOG.map((entry) => entry.version);
-    for (let index = 1; index < versions.length; index += 1) {
-      const previous = versions[index - 1]!;
-      const current = versions[index]!;
+    let releases = versions;
+    if (QA_VERSION.includes("-harness-")) {
+      expect(versions[0]).toBe(QA_VERSION);
+      expect(versions[1]).toBe(QA_VERSION.split("-harness-")[0]);
+      releases = versions.slice(1);
+    }
+    for (let index = 1; index < releases.length; index += 1) {
+      const previous = releases[index - 1]!;
+      const current = releases[index]!;
       expect(
         compareVersions(previous, current),
         `${previous} is listed above ${current}, but it is the older release`,

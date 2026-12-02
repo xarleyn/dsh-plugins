@@ -147,7 +147,7 @@ describe("sidebar version and changelog", () => {
     );
     const released = [
       // git-cliff releases use "## X.Y.Z (date)", the legacy header " - ".
-      ...changelog.matchAll(/^## (\d+\.\d+\.\d+)(?: \(| - )/gmu),
+      ...changelog.matchAll(/^## (\d+\.\d+\.\d+(?:-[\w.-]+)?)(?: \(| - )/gmu),
     ].map((match) => match[1] as string);
     const currentIndex = QA_CHANGELOG.findIndex(
       (entry) => entry.version === QA_VERSION,
@@ -208,6 +208,13 @@ describe("sidebar version and changelog", () => {
           : highest,
       undefined,
     );
+    // The local Harness build carries the deployed changelog plus its own
+    // compatibility entry. The workspace plans describe a future publish.
+    if (packageJson.version.includes("-harness-")) {
+      expect(QA_CHANGELOG[0]?.version).toBe(packageJson.version);
+      return;
+    }
+
     const [major = 0, minor = 0, patch = 0] = packageJson.version
       .split(".")
       .map((part) => Number(part));

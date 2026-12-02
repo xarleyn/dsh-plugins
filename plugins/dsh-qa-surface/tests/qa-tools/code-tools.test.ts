@@ -9,7 +9,10 @@ import {
   searchCode,
   type CodeFilesOptions,
 } from "../../src/qa-tools/code-files.js";
-import { createCodeSourcesTool } from "../../src/qa-tools/code-tools.js";
+import {
+  createCodeSourcesTool,
+  createCodeSearchTool,
+} from "../../src/qa-tools/code-tools.js";
 import {
   createDocsSearchTool,
   createDocsReadTool,
@@ -83,6 +86,81 @@ afterAll(async () => {
 });
 
 describe("source-aware code and documentation tools", () => {
+  it("repairs a refused path and preserves the exact source and continuation", async () => {
+    const search = createCodeSearchTool(options());
+    const read = createCodeReadTool(options());
+    await expect(
+      search.execute(
+        { source: "preview", path: "missing/demo", query: "shared" },
+        toolExec(),
+      ),
+    ).rejects.toThrow('code_search({"source":"preview","query":"shared"})');
+    const result = (await search.execute(
+      { source: "preview", query: "shared" },
+      toolExec(),
+    )) as { hits: { read: unknown }[] };
+    expect(result.hits[0]?.read).toEqual({
+      source: "preview",
+      path: "file.ts",
+      from: 1,
+    });
+    expect(await read.execute(result.hits[0]?.read, toolExec())).toMatchObject({
+      source: "preview",
+      text: expect.stringContaining("shared preview"),
+    });
+    const rendered = search.output.render({}, result as never)[0];
+    expect(rendered).toMatchObject({
+      text: expect.stringContaining(
+        'code_read {"source":"preview","path":"file.ts","from":1}',
+      ),
+    });
+
+    await writeFile(
+      join(root, "two/window.ts"),
+      `${"a".repeat(18_000)}\n${"b".repeat(18_000)}\nlast`,
+    );
+    const window = await read.execute(
+      { source: "preview", path: "window.ts" },
+      toolExec(),
+    );
+    expect(window).toMatchObject({
+      from: 1,
+      to: 1,
+      byteLimited: true,
+      nextFrom: 2,
+    });
+    expect(
+      await read.execute(
+        { source: "preview", path: "window.ts", from: 2 },
+        toolExec(),
+      ),
+    ).toMatchObject({ from: 2, to: 3 });
+  });
+
+  it("distinguishes matches capped by the caller, a completed miss and scan exhaustion", async () => {
+    const scope = await codeScope(options(), exec());
+    await writeFile(
+      join(root, "one/matches.ts"),
+      "ExampleSymbol\nExampleSymbol\n",
+    );
+    expect(
+      await searchCode(scope, {
+        path: "matches.ts",
+        query: "ExampleSymbol",
+        limit: 1,
+      }),
+    ).toMatchObject({ stop: "match-limit", truncated: true });
+    expect(
+      await searchCode(scope, { path: "matches.ts", query: "OtherSymbol" }),
+    ).toMatchObject({ stop: "complete", truncated: false, hits: [] });
+    const bulk = join(root, "one/bulk");
+    await mkdir(bulk);
+    for (let n = 0; n < 9; n++)
+      await writeFile(join(bulk, `file-${n}.txt`), "x".repeat(960 * 1024));
+    expect(
+      await searchCode(scope, { path: "bulk", query: "OtherSymbol" }),
+    ).toMatchObject({ stop: "scan-limit", truncated: true, hits: [] });
+  });
   it("uses one execution-scoped default in code search and documentation", async () => {
     const optionsForSession = {
       ...options(),
@@ -230,14 +308,20 @@ describe("source-aware code and documentation tools", () => {
       root: join(root, "docs"),
       ...options(),
     });
-    expect(await tool.execute({ query: "edition" }, toolExec())).toMatchObject({
+    const defaultResult = (await tool.execute(
+      { query: "edition" },
+      toolExec(),
+    )) as QaDocsSearchResult;
+    expect(defaultResult).toMatchObject({
       source: "stable",
       version: "2.0",
       hits: [expect.objectContaining({ text: "source edition stable" })],
     });
-    expect(
-      await tool.execute({ query: "edition", source: "preview" }, toolExec()),
-    ).toMatchObject({
+    const selectedResult = (await tool.execute(
+      { query: "edition", source: "preview" },
+      toolExec(),
+    )) as QaDocsSearchResult;
+    expect(selectedResult).toMatchObject({
       source: "preview",
       version: "2.1",
       hits: [expect.objectContaining({ text: "source edition preview" })],
@@ -260,8 +344,33 @@ describe("source-aware code and documentation tools", () => {
     });
     const hit = explicitEdition.hits[0]!;
     const exactPath = { path: hit.path, from: hit.line };
+    expect(hit.read).toEqual(exactPath);
+    const pathResult = (await tool.execute(
+      { query: "edition", path: "module/2.1" },
+      toolExec(),
+    )) as QaDocsSearchResult;
+    expect(pathResult.hits[0]?.read).toEqual(exactPath);
+    for (const [result, source, version] of [
+      [defaultResult, "stable", "2.0"],
+      [selectedResult, "preview", "2.1"],
+    ] as const) {
+      const read = result.hits[0]!.read;
+      expect(read.source).toBe(source);
+      expect(await reader.execute(read, toolExec())).toMatchObject({
+        version,
+        source,
+        path: read.path,
+        from: read.from,
+        text: `source edition ${source}`,
+      });
+      expect(
+        JSON.stringify(tool.output?.render?.({}, result as never)),
+      ).toContain(
+        JSON.stringify(`docs_read ${JSON.stringify(read)}`).slice(1, -1),
+      );
+    }
     const passage = (await reader.execute(
-      exactPath,
+      hit.read,
       toolExec(),
     )) as QaDocsReadResult;
     expect(passage).toMatchObject({

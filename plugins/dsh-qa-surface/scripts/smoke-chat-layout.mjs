@@ -123,6 +123,21 @@ export async function startLayoutProvider(archive) {
         `data: ${JSON.stringify({ id: "layout", object: "chat.completion.chunk", created: 1, model: "layout-demo", choices: [choice] })}\n\n`,
       );
     }
+    res.write(
+      `data: ${JSON.stringify({
+        id: "layout",
+        object: "chat.completion.chunk",
+        created: 1,
+        model: "layout-demo",
+        choices: [],
+        usage: {
+          prompt_tokens: 120,
+          completion_tokens: 48,
+          total_tokens: 168,
+          prompt_tokens_details: { cached_tokens: 60 },
+        },
+      })}\n\n`,
+    );
     res.end("data: [DONE]\n\n");
   });
   await new Promise((resolve, reject) =>
@@ -153,6 +168,58 @@ export async function chooseProfileTheme(page, label) {
     const box = await scrim.boundingBox();
     await scrim.click({ position: { x: box.width - 4, y: box.height / 2 } });
   }
+}
+
+async function checkSessionAnalytics(page, screenshot) {
+  const trigger = page.getByTestId("qa-composer-analytics");
+  const modes = page.getByTestId("qa-composer-modes");
+  const overview = page.getByRole("dialog", { name: "Аналитика сессии" });
+  await trigger.waitFor();
+  assert.match(await trigger.innerText(), /^\d+%$/u);
+  await modes.click();
+  const fast = page.getByRole("checkbox", { name: "Fast" });
+  const rag = page.getByRole("checkbox", { name: "RAG Priority" });
+  const prior = [await fast.isChecked(), await rag.isChecked()];
+  for (const [index, option] of [fast, rag].entries())
+    if (!prior[index]) await option.check();
+  await trigger.click();
+  await overview.waitFor();
+  assert.equal(await fast.count(), 0, "analytics displaced the modes popup");
+  const context = overview.getByRole("button", { name: /^Контекст/u });
+  await context.click();
+  const composition = page.getByRole("dialog", { name: "Контекст" });
+  await composition.getByText("Системный промпт").waitFor();
+  await composition.getByRole("button", { name: "Назад к сводке" }).click();
+  await overview.getByRole("button", { name: /^Токены/u }).click();
+  const tokens = page.getByRole("dialog", { name: "Токены" });
+  await tokens.getByText("50%", { exact: true }).waitFor();
+  await tokens.getByRole("button", { name: "Назад к сводке" }).click();
+  await overview.getByRole("button", { name: /^Сессия/u }).click();
+  const stats = page.getByRole("dialog", { name: "Сессия" });
+  await stats.getByText("До первого токена, среднее").waitFor();
+  await stats.getByRole("button", { name: "Назад к сводке" }).click();
+  const panel = await overview.boundingBox();
+  const ring = await trigger.boundingBox();
+  const modeBox = await modes.boundingBox();
+  const send = await page.getByTestId("qa-composer-send").boundingBox();
+  assert.ok(panel.x >= 0 && panel.x + panel.width <= page.viewportSize().width);
+  assert.ok(panel.y >= 0 && panel.y + panel.height <= ring.y);
+  assert.ok(
+    modeBox.x + modeBox.width <= ring.x && ring.x + ring.width <= send.x,
+  );
+  await screenshot("phone-session-analytics");
+  await page.keyboard.press("Escape");
+  assert.equal(await overview.count(), 0);
+  assert.ok(
+    await trigger.evaluate((el) => el === el.ownerDocument.activeElement),
+  );
+  await modes.click();
+  for (const [index, option] of [fast, rag].entries())
+    if (!prior[index]) await option.uncheck();
+  await page.keyboard.press("Escape");
+  console.log(
+    "packed QA session analytics: context, tokens, timings and modes passed",
+  );
 }
 
 /** Provision an archive source reachable from the account's other role. */
@@ -400,6 +467,7 @@ export async function runChatLayoutPass(
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await headerFits(), "phone header fits the viewport");
   await shot("phone");
+  await checkSessionAnalytics(page, shot);
   await page.setViewportSize({ width: 1280, height: 800 });
   const email = "layout-reader@example.test";
   const readerAccount = await rpc(

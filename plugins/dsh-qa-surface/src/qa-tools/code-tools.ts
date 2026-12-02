@@ -104,6 +104,8 @@ export function createCodeReadTool(options: CodeFilesOptions): ToolDefinition {
           totalLines: { type: "integer", required: true },
           text: { type: "string", required: true },
           truncated: { type: "boolean", required: true },
+          byteLimited: { type: "boolean" },
+          nextFrom: { type: "integer" },
         },
       },
       presentationMeta: (_args, value) => ({
@@ -113,14 +115,17 @@ export function createCodeReadTool(options: CodeFilesOptions): ToolDefinition {
         offset: value.from,
         totalLines: value.totalLines,
         truncated: value.truncated,
-        lines: value.text
-          .split("\n")
-          .map((text, index) => ({ number: value.from + index, text })),
+        lines:
+          value.to < value.from
+            ? []
+            : value.text
+                .split("\n")
+                .map((text, index) => ({ number: value.from + index, text })),
       }),
       render: (_args, value) => [
         {
           type: "text",
-          text: `[${value.source}] ${value.path}:${value.from}-${value.to}${value.truncated ? " (truncated)" : ""}\n${value.text}`,
+          text: `[${value.source}] ${value.path}${value.to < value.from ? " (no lines returned)" : `:${value.from}-${value.to}`}\n${value.text}${value.nextFrom === undefined ? (value.byteLimited ? "\nThe requested line alone exceeds the byte limit." : "") : `\nContinue with code_read ${JSON.stringify({ source: value.source, path: value.path, from: value.nextFrom })}${value.byteLimited ? " (byte limit reached)" : ""}.`}`,
         },
       ],
     },
@@ -173,18 +178,39 @@ export function createCodeSearchTool(
                 path: { type: "string", required: true },
                 line: { type: "integer", required: true },
                 text: { type: "string", required: true },
+                read: {
+                  type: "object",
+                  required: true,
+                  additionalProperties: false,
+                  properties: {
+                    source: { type: "string", required: true },
+                    path: { type: "string", required: true },
+                    from: { type: "integer", required: true },
+                  },
+                },
               },
             },
           },
           filesScanned: { type: "integer", required: true },
           skipped: { type: "integer", required: true },
           truncated: { type: "boolean", required: true },
+          stop: {
+            type: "string",
+            enum: [
+              "complete",
+              "match-limit",
+              "scan-limit",
+              "byte-limit",
+              "native-limit",
+            ],
+            required: true,
+          },
         },
       },
       render: (_args, value) => [
         {
           type: "text",
-          text: `[${value.source}] ${value.root}${value.truncated ? " (truncated — narrow path/query)" : ""}\n${value.hits.map((hit) => `${hit.path}:${hit.line} ${hit.text}`).join("\n")}`,
+          text: `[${value.source}] ${value.root}\n${searchSummary(value.stop, value.hits.length)}\n${value.hits.map((hit) => `${hit.path}:${hit.line} ${hit.text}\n  code_read ${JSON.stringify(hit.read)}`).join("\n")}`,
         },
       ],
     },
@@ -195,4 +221,21 @@ export function createCodeSearchTool(
         exec.signal,
       ),
   });
+}
+
+function searchSummary(stop: string, matches: number): string {
+  switch (stop) {
+    case "match-limit":
+      return "Match limit reached. More matches exist; narrow the query or increase limit.";
+    case "scan-limit":
+      return "Scan budget reached. The searched scope is incomplete.";
+    case "byte-limit":
+      return "Output byte limit reached. Narrow the query or path.";
+    case "native-limit":
+      return "Native search is incomplete; the runner did not report which limit stopped it.";
+    default:
+      return matches === 0
+        ? "Search completed with no matches in the scanned scope."
+        : `Search completed with ${matches} match(es).`;
+  }
 }

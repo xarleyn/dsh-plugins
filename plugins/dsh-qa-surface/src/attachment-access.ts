@@ -81,7 +81,7 @@ export class QaAttachmentAccess {
     this.publish(parent.scope);
   }
 
-  /** Only Host-admitted file blocks are authority; text and tool output are not. */
+  /** Only Host-admitted uploads and the downloader's native receipt grant access. */
   observe(sessionId: string, events: readonly unknown[]): void {
     const binding = this.bindings.get(sessionId);
     if (binding === undefined) return;
@@ -89,8 +89,26 @@ export class QaAttachmentAccess {
       { fileHostPath?(ref: unknown): string | undefined } | undefined;
     for (const value of events) {
       const event = record(value);
+      const data = record(event?.data);
+      if (event?.type === "tool/result") {
+        const message = record(data?.message);
+        const receipt = record(record(data?.meta)?.qaDownloadedFile);
+        if (
+          receipt?.sessionId === sessionId &&
+          message?.isError !== true &&
+          receipt.attachment !== undefined
+        ) {
+          try {
+            const file = host?.fileHostPath?.(receipt.attachment);
+            if (file !== undefined) this.grantFile(sessionId, file);
+          } catch {
+            // A stale or invalid attachment reference grants nothing.
+          }
+        }
+        continue;
+      }
       if (event?.type !== "user/message") continue;
-      const content = record(event.data)?.content;
+      const content = data?.content;
       if (!Array.isArray(content)) continue;
       for (const raw of content) {
         const part = record(raw);
@@ -106,8 +124,8 @@ export class QaAttachmentAccess {
     this.publish(binding.scope);
   }
 
-  /** Called only after a durable form's bytes and session ownership are verified. */
-  grantFile(sessionId: string, file: string): void {
+  /** Callers must establish ownership before granting access to verified bytes. */
+  grantFile(sessionId: string, file: string): string | undefined {
     const binding = this.bindings.get(sessionId);
     const root = this.root();
     if (binding === undefined || root === undefined || !path.isAbsolute(file))
@@ -119,9 +137,11 @@ export class QaAttachmentAccess {
         !statSync(canonical).isFile()
       )
         return;
-      if (binding.scope.files.has(canonical)) return;
-      binding.scope.files.add(canonical);
-      this.publish(binding.scope);
+      if (!binding.scope.files.has(canonical)) {
+        binding.scope.files.add(canonical);
+        this.publish(binding.scope);
+      }
+      return canonical;
     } catch {
       // Missing bytes or a symlink outside the store are not a file grant.
     }

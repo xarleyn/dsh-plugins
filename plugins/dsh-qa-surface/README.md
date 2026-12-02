@@ -1027,9 +1027,9 @@ so merely opening a chat never moves it.
 A deployment can bound concurrent chats with `session.maxActiveRequests`; the
 default 0 leaves concurrency unbounded. Admission is enforced on the server
 before a root agent takes its first step, covering browser, integration and
-native prompts. Simultaneous sends reserve places atomically; waiting chats
-start in FIFO order without resending their questions. A complete turn keeps
-its place through tool calls and review. Delegated experts run within their
+native prompts. Simultaneous sends reserve places atomically. Waiting chats
+that fit their ceilings start in FIFO order without resending their questions.
+A complete turn keeps its place through tool calls and review. Delegated experts run within their
 chat's place, including background descendants still running after the parent
 turn ends. A subsequent turn rejoins the queue behind earlier waiters.
 
@@ -1045,16 +1045,13 @@ Changing the limit does not interrupt already active turns: lowering it admits
 no new chat until the active count fits, and raising it releases more waiters.
 Commands that do not run a turn remain usable while the stand is full.
 
-The number is the chain's last layer, and the two above it override it per turn:
-a subrole may carry `maxActiveRequests` (edited on the «Саброли» page's model
-tab), and an account may carry one (the user card's «Слоты очереди этого
-аккаунта» select). The account beats the role, the role beats the deployment,
-and 0 is a real value that lifts the ceiling for that role's or account's turns
-outright. A turn whose principal raises the number fits while a lower ceiling
-would refuse it, and one full principal does not starve the queue behind it.
-The status read answers the caller's own chain: a chat's read uses the chat's
-account, the pre-send read uses the visitor's, and a stand without accounts
-keeps the one deployment number.
+An account's explicit `maxActiveRequests` applies to all its chats. Without
+one, the account uses the most permissive limit among its enabled assigned
+roles, including when the chat uses another assigned role. A role can set
+its own limit on the «Саброли» page's model tab or inherit the deployment's
+limit. At either level, 0 means unlimited. Admission and queue status use the
+chat owner's current policy. Before a chat exists, queue status uses the
+caller's account. A stand without accounts uses only the deployment limit.
 
 Regeneration: the last committed answer offers a retry action. The session log
 is append-only, so "regenerate" sends a hidden instruction as an ordinary

@@ -110,6 +110,7 @@ describe("docs_search", () => {
       path: "docs/platform/3.8/auth.md",
       line: 3,
       text: "The token is issued per session.",
+      read: { path: "docs/platform/3.8/auth.md", from: 3 },
       module: "platform",
       version: "3.8",
     });
@@ -239,6 +240,7 @@ describe("docs_search", () => {
         path: "docs/billing/tokens.md",
         line: 1,
         text: "Billing counts tokens monthly.",
+        read: { path: "docs/billing/tokens.md", from: 1 },
         module: "billing",
       },
     ]);

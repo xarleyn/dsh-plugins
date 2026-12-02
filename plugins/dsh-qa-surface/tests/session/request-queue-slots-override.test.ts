@@ -4,9 +4,8 @@ import { QaSurface } from "../../src/index.js";
 
 /**
  * The host-side half of the queue-slots chain: the ceiling one arriving turn
- * fills against is resolved at admission — the account's override, else the
- * chat's role, else the deployment's — and the queue-status read answers with
- * the caller's own chain rather than a number that was true at boot.
+ * fills against is resolved at admission from the owner's current account
+ * policy. The queue status answers using the same policy.
  */
 describe("the host reads the queue chain per admission", () => {
   const agent = (sessionId: string): Agent =>
