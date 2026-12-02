@@ -178,13 +178,15 @@ export function QaInputForm(props: Props) {
     return () => clearTimeout(timer);
   }, [answers, record.status, save, report]);
   useEffect(() => {
+    if (saving) return;
     let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       try {
         const r = unwrapForm(
           await props.api.get(props.token, props.session, props.form.id),
         );
-        if (!stopped && !saving && r.revision >= current.current.revision) {
+        if (!stopped && r.revision >= current.current.revision) {
           if (
             dirty.current &&
             r.revision > current.current.revision &&
@@ -199,14 +201,14 @@ export function QaInputForm(props: Props) {
         }
       } catch (e) {
         if (!stopped) report(e);
+      } finally {
+        if (!stopped) timer = setTimeout(() => void refresh(), 1500);
       }
     };
-    const timer = setInterval(() => {
-      void refresh();
-    }, 1500);
+    timer = setTimeout(() => void refresh(), 1500);
     return () => {
       stopped = true;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [
     props.api,

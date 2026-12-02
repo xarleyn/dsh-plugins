@@ -67,6 +67,31 @@ function setup() {
   return { f, props, view };
 }
 describe("strict form interaction", () => {
+  it("waits for the open draft refresh before starting another", async () => {
+    const { props, view } = setup();
+    let finish!: (result: Awaited<ReturnType<QaFormApi["get"]>>) => void;
+    const get = vi.spyOn(props.api, "get").mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.useFakeTimers();
+    try {
+      render(<QaInputForm {...props} />);
+      await act(async () => vi.advanceTimersByTimeAsync(6_000));
+      expect(get).toHaveBeenCalledOnce();
+
+      await act(async () =>
+        finish({ ok: true, value: { ok: true, value: view() } }),
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(1_500));
+      expect(get).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("polls promptly during a turn and sparsely when the chat is idle", async () => {
     const { props } = setup();
     const list = vi.spyOn(props.api, "list");
