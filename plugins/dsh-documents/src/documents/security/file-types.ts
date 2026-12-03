@@ -4,15 +4,20 @@
  * The extension is a hint, never the authority: PDF is recognized by its
  * header (after a bounded scan, because a PDF may carry leading junk), OOXML
  * by its ZIP container plus the parts it holds, and macro-enabled documents by
- * the presence of a VBA project. Legacy OLE documents (`.doc`, `.xls`, `.ppt`)
- * are recognized only to be refused with a precise message.
+ * the presence of a VBA project. Only Word 97–2003's root streams qualify a
+ * compound file for the legacy Word conversion route.
  */
 
 import path from "node:path";
 
-import type { DetectedFormat, DocumentFormat } from "../types.js";
+import type {
+  DetectedFormat,
+  DocumentFormat,
+  DocumentSourceFormat,
+} from "../types.js";
 import { findZipEntry, readZipEntries, readZipEntry } from "../inspect/zip.js";
 import { sanitizeBackendOutput } from "../errors.js";
+import { legacyWordFacts } from "./legacy-word.js";
 
 const PDF_HEADER = Buffer.from("%PDF-", "latin1");
 const ZIP_LOCAL_HEADER = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
@@ -46,6 +51,8 @@ export interface SniffedDocument {
   readonly wordprocessing?: boolean;
   /** `word/vbaProject.bin` or a macro-enabled content type is present. */
   readonly macroEnabled?: boolean;
+  /** Word 97–2003 document with an object pool at the compound-file root. */
+  readonly embeddedObjects?: boolean;
   /** Container recognized as OOXML but not a supported document flavour. */
   readonly unsupportedOffice?: boolean;
 }
@@ -129,6 +136,12 @@ export function sniffDocument(
     0,
     Math.max(PDF_HEADER_SCAN_BYTES, ZIP_LOCAL_HEADER.length),
   );
+  if (head.subarray(0, CFB_HEADER.length).equals(CFB_HEADER)) {
+    const word = legacyWordFacts(buffer);
+    return word === undefined
+      ? { format: "unknown", mediaType: "application/x-ole-storage" }
+      : { format: "doc", mediaType: "application/msword", ...word };
+  }
   if (head.includes(PDF_HEADER)) {
     return { format: "pdf", mediaType: DOCUMENT_MEDIA_TYPES.pdf };
   }
@@ -137,9 +150,6 @@ export function sniffDocument(
     head.subarray(0, ZIP_EMPTY_HEADER.length).equals(ZIP_EMPTY_HEADER)
   ) {
     return sniffZip(buffer);
-  }
-  if (head.subarray(0, CFB_HEADER.length).equals(CFB_HEADER)) {
-    return { format: "unknown", mediaType: "application/x-ole-storage" };
   }
   const byExtension =
     filename === undefined ? undefined : detectFormatByExtension(filename);
@@ -166,19 +176,35 @@ export function supportedFormatOf(
   return undefined;
 }
 
+/** Formats that reach a document reader, including legacy Word via DOCX. */
+export function sourceFormatOf(
+  sniffed: SniffedDocument,
+): DocumentSourceFormat | undefined {
+  if (
+    sniffed.format === "doc" &&
+    sniffed.macroEnabled !== true &&
+    sniffed.embeddedObjects !== true
+  )
+    return "doc";
+  return supportedFormatOf(sniffed);
+}
+
 /** Human-facing explanation of a sniff result the pipeline refuses. */
 export function describeUnsupported(
   sniffed: SniffedDocument,
   filename: string,
 ): string {
-  if (sniffed.format === "docm") {
+  if (sniffed.macroEnabled === true || sniffed.format === "docm") {
     return `"${path.basename(filename)}" is a macro-enabled document; macro-enabled documents are not processed`;
+  }
+  if (sniffed.embeddedObjects === true) {
+    return `"${path.basename(filename)}" contains embedded OLE objects; export a DOCX without embedded objects`;
   }
   if (sniffed.unsupportedOffice) {
     return `"${path.basename(filename)}" is an OOXML package this pipeline does not support (supported: DOCX, PDF, Markdown)`;
   }
   if (sniffed.mediaType === "application/x-ole-storage") {
-    return `"${path.basename(filename)}" is a legacy OLE Office document (supported: DOCX, PDF, Markdown)`;
+    return `"${path.basename(filename)}" is an unsupported legacy OLE Office document (supported: Word 97–2003 DOC, DOCX, PDF, Markdown)`;
   }
   return `"${path.basename(filename)}" is not a supported document (supported: DOCX, PDF, Markdown)`;
 }

@@ -14,6 +14,9 @@ export type * from "./spreadsheets/types.js";
 /** Formats the document conversion pipeline can read and write. */
 export type DocumentFormat = "md" | "docx" | "pdf";
 
+/** Legacy Word is a source format only. */
+export type DocumentSourceFormat = DocumentFormat | "doc";
+
 /** Formats a document can be created in. */
 export type CreateFormat = "docx" | "pdf";
 
@@ -27,7 +30,8 @@ export type ExtractionMode = "auto" | "fast" | "accurate";
 export type OcrMode = "auto" | "off" | "force";
 
 /** Structural classification of an inspected input (§11). */
-export type DetectedFormat = "pdf" | "docx" | "docm" | "markdown" | "unknown";
+export type DetectedFormat =
+  "pdf" | "doc" | "docx" | "docm" | "markdown" | "unknown";
 
 /** Stable warning codes; a warning never turns a success into a failure (§25). */
 export type DocumentWarningCode =
@@ -180,7 +184,10 @@ export interface DocumentConvertInput {
 export interface DocumentConvertResult {
   readonly artifactId: string;
   readonly files: readonly DocumentFileResult[];
-  readonly source: { readonly path: string; readonly format: DocumentFormat };
+  readonly source: {
+    readonly path: string;
+    readonly format: DocumentSourceFormat;
+  };
   readonly warnings: readonly DocumentWarning[];
   readonly manifestPath: string;
 }
@@ -289,6 +296,10 @@ export interface ConvertPdfInput {
   readonly signal?: AbortSignal;
 }
 
+export interface ConvertLegacyWordInput extends ConvertPdfInput {
+  readonly targetFormat: "docx";
+}
+
 export interface ConvertedDocument {
   readonly path: string;
   readonly size: number;
@@ -316,8 +327,10 @@ export interface DocumentExtractor {
 
 export interface DocumentConverter {
   readonly name: string;
-  supports(source: DocumentFormat, target: DocumentFormat): boolean;
-  convert(input: ConvertPdfInput): Promise<ConvertedDocument>;
+  supports(source: DocumentSourceFormat, target: DocumentFormat): boolean;
+  convert(
+    input: ConvertPdfInput | ConvertLegacyWordInput,
+  ): Promise<ConvertedDocument>;
 }
 
 /**
@@ -343,7 +356,7 @@ export interface DocumentManifest {
     | "document_compare";
   readonly createdAt: string;
   readonly input: {
-    readonly format: DocumentFormat | "unknown";
+    readonly format: DocumentSourceFormat | "unknown";
     readonly sha256: string;
     readonly filename?: string;
     readonly bytes?: number;
@@ -427,8 +440,11 @@ export interface DocumentHealth {
 export interface DocumentCapabilities {
   readonly enabled: boolean;
   readonly create: readonly CreateFormat[];
-  readonly extract: readonly DocumentFormat[];
-  readonly convert: readonly (readonly [DocumentFormat, DocumentFormat])[];
+  readonly extract: readonly DocumentSourceFormat[];
+  readonly convert: readonly (readonly [
+    DocumentSourceFormat,
+    DocumentFormat,
+  ])[];
   readonly ocr: boolean;
   readonly templates: readonly string[];
   readonly pdfModes: readonly PdfMode[];

@@ -1,9 +1,12 @@
 # @yadsh/dsh-documents
 
 Managed document pipeline for the DeepSeek Harness: the agent writes Markdown
-and receives DOCX/PDF, hands over a DOCX/PDF and receives Markdown, or stores
+and receives DOCX/PDF, hands over DOC, DOCX or PDF and receives Markdown, or stores
 the text of an online source — a wiki attachment, a document behind an
 authenticated fetch provider — as an artifact it can work with.
+
+Word 97–2003 attachments are normalized to DOCX automatically when read.
+Use `document_convert` with target `docx` to keep a downloadable copy.
 
 It also tells two revisions of a document apart, deterministically and in the
 process: an OOXML package is read natively — paragraphs, tables, numbering,

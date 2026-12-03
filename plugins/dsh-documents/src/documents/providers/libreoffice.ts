@@ -1,5 +1,5 @@
 /**
- * LibreOffice provider — DOCX → PDF (§6.1, §14.1, §46).
+ * LibreOffice provider for DOCX → PDF and Word 97–2003 → DOCX.
  *
  * Two details matter beyond "call the converter":
  *
@@ -12,13 +12,14 @@
  *   already produced (§45).
  */
 
-import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { sha256OfFile } from "../artifacts/store.js";
 import { DocumentError } from "../errors.js";
 import type {
+  ConvertLegacyWordInput,
   ConvertPdfInput,
   ConvertedDocument,
   DocumentConverter,
@@ -39,6 +40,18 @@ export interface LibreOfficeProviderOptions {
 
 const VERSION_TIMEOUT_MS = 20_000;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+const LEGACY_WORD_PROFILE = `<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+  <item oor:path="/org.openoffice.Office.Common/Security/Scripting">
+    <prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop>
+    <prop oor:name="DisableActiveContent" oor:op="fuse"><value>true</value></prop>
+  </item>
+  <item oor:path="/org.openoffice.Office.Writer/Content/Update">
+    <prop oor:name="Link" oor:op="fuse"><value>2</value></prop>
+    <prop oor:name="Field" oor:op="fuse"><value>false</value></prop>
+    <prop oor:name="Chart" oor:op="fuse"><value>false</value></prop>
+  </item>
+</oor:items>`;
 
 /** Flags that keep a headless conversion from touching shared user state. */
 const HEADLESS_FLAGS: readonly string[] = [
@@ -58,7 +71,10 @@ export class LibreOfficePdfConverter implements DocumentConverter {
   constructor(private readonly options: LibreOfficeProviderOptions) {}
 
   supports(source: string, target: string): boolean {
-    return source === "docx" && target === "pdf";
+    return (
+      (source === "docx" && target === "pdf") ||
+      (source === "doc" && target === "docx")
+    );
   }
 
   async version(): Promise<string | undefined> {
@@ -86,17 +102,32 @@ export class LibreOfficePdfConverter implements DocumentConverter {
     }
   }
 
-  async convert(input: ConvertPdfInput): Promise<ConvertedDocument> {
+  async convert(
+    input: ConvertPdfInput | ConvertLegacyWordInput,
+  ): Promise<ConvertedDocument> {
     const outputDir = path.dirname(input.outputPath);
+    const legacy = "targetFormat" in input;
+    const context = legacy
+      ? "converting Word 97–2003 to DOCX"
+      : "converting DOCX to PDF";
     const profile = await mkdtemp(
       path.join(this.options.profileRoot ?? tmpdir(), "qa-libreoffice-"),
     );
     try {
+      if (legacy) {
+        const userProfile = path.join(profile, "user");
+        await mkdir(userProfile);
+        await writeFile(
+          path.join(userProfile, "registrymodifications.xcu"),
+          LEGACY_WORD_PROFILE,
+        );
+      }
       const argv = [
         ...HEADLESS_FLAGS,
         `-env:UserInstallation=${toFileUri(profile)}`,
+        ...(legacy ? ["--infilter=MS Word 97"] : []),
         "--convert-to",
-        "pdf",
+        legacy ? "docx:Office Open XML Text" : "pdf",
         "--outdir",
         outputDir,
         input.inputPath,
@@ -106,7 +137,7 @@ export class LibreOfficePdfConverter implements DocumentConverter {
         timeoutMs: this.options.timeoutMs,
         maxStdoutBytes: MAX_OUTPUT_BYTES,
         backend: this.name,
-        context: "converting DOCX to PDF",
+        context,
         ...(input.signal === undefined ? {} : { signal: input.signal }),
         ...(this.options.programPrefixArgs === undefined
           ? {}
@@ -114,10 +145,12 @@ export class LibreOfficePdfConverter implements DocumentConverter {
       });
       expectProcessOk(result, {
         backend: this.name,
-        context: "converting DOCX to PDF",
+        context,
         fallbackCode: "CONVERSION_FAILED",
       });
-      const produced = await this.locateOutput(outputDir, input.outputPath);
+      const produced = legacy
+        ? input.outputPath
+        : await this.locateOutput(outputDir, input.outputPath);
       const verified = await verifyOutput(
         produced,
         this.name,

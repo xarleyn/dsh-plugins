@@ -33,10 +33,12 @@ import {
   describeUnsupported,
   mediaTypeFor,
   sniffDocument,
-  supportedFormatOf,
+  sourceFormatOf,
 } from "../security/file-types.js";
 import type {
+  BackendInfo,
   DocumentFormat,
+  DocumentSourceFormat,
   DocumentToMarkdownInput,
   DocumentToMarkdownResult,
   DocumentWarning,
@@ -44,6 +46,7 @@ import type {
   OcrMode,
 } from "../types.js";
 import type { CacheSpec } from "./cache-spec.js";
+import { normalizeLegacyWord } from "./normalize-legacy-word.js";
 import {
   ensureArtifactRoot,
   readInputBytes,
@@ -87,10 +90,10 @@ export async function extractToMarkdown(
   const inputSha256 = cacheSpec?.inputSha256 ?? sha256Hex(bytes);
   const inputFilename = cacheSpec?.inputFilename ?? path.basename(inputPath);
   const sniffed = sniffDocument(bytes, inputPath);
-  const sourceFormat = supportedFormatOf(sniffed);
+  const sourceFormat = sourceFormatOf(sniffed);
   if (sourceFormat === undefined) {
     throw new DocumentError(
-      sniffed.format === "docm"
+      sniffed.macroEnabled === true || sniffed.format === "docm"
         ? "MACRO_ENABLED_DOCUMENT"
         : "UNSUPPORTED_FORMAT",
       describeUnsupported(sniffed, inputPath),
@@ -110,7 +113,12 @@ export async function extractToMarkdown(
   const extractTables = params.extractTables ?? config.extraction.extractTables;
   const preservePageMarkers =
     params.preservePageMarkers ?? config.extraction.preservePageMarkers;
-  const selection = selectExtractor(deps.providers, config, mode, sourceFormat);
+  const selection = selectExtractor(
+    deps.providers,
+    config,
+    mode,
+    sourceFormat === "doc" ? "docx" : sourceFormat,
+  );
 
   const { artifactId } = await scope.store.create(deps.now().getTime());
   const markdownName = sanitizeFilename(
@@ -157,11 +165,15 @@ export async function extractToMarkdown(
     const assetsDir = await scope.store.ensureDir(
       path.join(artifactId, "assets"),
     );
+    const normalizedWord =
+      sourceFormat === "doc"
+        ? await normalizeLegacyWord(deps, bytes, workDir, scope.signal)
+        : undefined;
     const runExtraction = async (): Promise<
       Awaited<ReturnType<typeof extractWithFallback>>
     > =>
       await extractWithFallback(selection, {
-        inputPath,
+        inputPath: normalizedWord?.path ?? inputPath,
         workDir,
         assetsDir,
         ocr,
@@ -179,7 +191,16 @@ export async function extractToMarkdown(
         ? await withOcrSlot(deps, scope.signal, runExtraction)
         : await withExtractionSlot(deps, scope.signal, runExtraction);
 
-    const warnings: DocumentWarning[] = [...extracted.warnings];
+    const warnings: DocumentWarning[] = [
+      ...(normalizedWord?.warnings ?? []),
+      ...extracted.warnings,
+    ];
+    const backends = {
+      ...(normalizedWord === undefined
+        ? {}
+        : { convert: normalizedWord.backend }),
+      extract: extracted.backend,
+    };
     if (fellBackFrom !== undefined) {
       warnings.push({
         code: "BACKEND_FALLBACK_USED",
@@ -223,7 +244,7 @@ export async function extractToMarkdown(
           status: "created",
         }),
       ],
-      backends: { extract: extracted.backend },
+      backends,
       warnings,
       scope: {
         ...(scope.sessionId === undefined
@@ -254,10 +275,12 @@ export async function extractToMarkdown(
         },
       ],
       warnings,
-      backends: { extract: extracted.backend },
+      backends,
       extras: {
         pages: extracted.pages,
         assets: extracted.assets,
+        legacyWordConverter: normalizedWord?.backend.provider,
+        legacyWordConverterVersion: normalizedWord?.backend.version,
       },
     });
 
@@ -324,7 +347,7 @@ async function hitResult(
   options: {
     readonly artifactId: string;
     readonly operation: ExtractionOperation;
-    readonly sourceFormat: DocumentFormat;
+    readonly sourceFormat: DocumentSourceFormat;
     readonly inputSha256: string;
     readonly inputFilename: string;
     readonly bytes: Buffer;
@@ -340,6 +363,18 @@ async function hitResult(
   const warnings = [...options.hit.warnings];
   const inlineLimit = deps.config.extraction.maxInlineChars;
   const inline = inlineMarkdown(markdown, inlineLimit);
+  const backends: Record<string, BackendInfo> = Object.fromEntries(
+    options.hit.backends.map((backend) => [backend.role, backend]),
+  );
+  const converter = readExtra(options.hit, "legacyWordConverter");
+  const converterVersion = readExtra(options.hit, "legacyWordConverterVersion");
+  if (typeof converter === "string")
+    backends["convert"] = {
+      provider: converter,
+      ...(typeof converterVersion === "string"
+        ? { version: converterVersion }
+        : {}),
+    };
   if (inline.length < markdown.length) {
     warnings.push(truncatedWarning(markdown.length, inline.length));
   }
@@ -363,9 +398,7 @@ async function hitResult(
         status: "created",
       }),
     ),
-    backends: Object.fromEntries(
-      options.hit.backends.map((backend) => [backend.role, backend]),
-    ),
+    backends,
     warnings,
     scope: {
       ...(scope.sessionId === undefined ? {} : { sessionId: scope.sessionId }),
@@ -444,7 +477,7 @@ async function beginCache(
   deps: DocumentRuntimeDeps,
   store: Awaited<ReturnType<typeof resolveDocumentScope>>["store"],
   request: {
-    readonly sourceFormat: DocumentFormat;
+    readonly sourceFormat: DocumentSourceFormat;
     readonly targetFormat: DocumentFormat;
     readonly inputSha256: string;
     readonly inputFilename: string;
@@ -478,6 +511,15 @@ async function beginCache(
     extractTables: request.extractTables,
     preservePageMarkers: request.preservePageMarkers,
     providers: [
+      ...(request.sourceFormat === "doc"
+        ? [
+            {
+              role: "convert" as const,
+              name: deps.providers.converter.name,
+              instance: deps.providers.converter,
+            },
+          ]
+        : []),
       {
         role: "extract",
         name: request.extractor.name,

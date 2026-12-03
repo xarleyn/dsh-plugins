@@ -17,6 +17,7 @@ import type { ArtifactStore } from "../artifacts/store.js";
 import type { DocumentLogger } from "../orchestrator/runtime-deps.js";
 import type {
   DocumentFormat,
+  DocumentSourceFormat,
   DocumentWarning,
   ExtractionMode,
   OcrMode,
@@ -86,7 +87,7 @@ export interface ConversionCacheOptions {
 
 /** Everything a lookup needs to identify the extraction it would replace. */
 export interface ExtractionRequest {
-  readonly sourceFormat: DocumentFormat;
+  readonly sourceFormat: DocumentSourceFormat;
   readonly targetFormat: DocumentFormat;
   readonly inputSha256: string;
   readonly inputFilename: string;
@@ -101,7 +102,7 @@ export interface ExtractionRequest {
 
 /** Everything a lookup needs to identify the conversion it would replace. */
 export interface ConversionRequest {
-  readonly sourceFormat: DocumentFormat;
+  readonly sourceFormat: DocumentSourceFormat;
   readonly targetFormat: DocumentFormat;
   readonly inputSha256: string;
   readonly inputFilename: string;

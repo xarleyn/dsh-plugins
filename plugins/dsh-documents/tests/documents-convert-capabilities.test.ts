@@ -27,7 +27,7 @@ describe("capabilities and health", () => {
     });
     expect(capabilities.enabled).toBe(true);
     expect(capabilities.create).toEqual(["docx", "pdf"]);
-    expect(capabilities.extract).toEqual(["docx", "pdf"]);
+    expect(capabilities.extract).toEqual(["docx", "pdf", "doc"]);
     expect(capabilities.convert).toEqual(CONVERSION_ROUTES);
     expect(capabilities.ocr).toBe(true);
     expect(capabilities.templates).toEqual(["default"]);
@@ -50,6 +50,7 @@ describe("capabilities and health", () => {
     expect(capabilities.convert).toEqual([
       ["md", "docx"],
       ["md", "pdf"],
+      ["doc", "docx"],
     ]);
     expect(capabilities.ocr).toBe(false);
   });
@@ -64,7 +65,7 @@ describe("capabilities and health", () => {
       providers: createProviders(config),
       templates: { templates: new Map(), warnings: [] },
     });
-    expect(capabilities.extract).toEqual(["docx", "pdf"]);
+    expect(capabilities.extract).toEqual(["docx", "pdf", "doc"]);
     expect(capabilities.ocr).toBe(false);
   });
 

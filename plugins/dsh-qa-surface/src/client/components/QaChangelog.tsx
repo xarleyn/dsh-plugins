@@ -28,6 +28,17 @@ export const QA_CHANGELOG: readonly QaChangelogEntry[] = [
     version: "0.23.6",
     days: [
       {
+        date: "2026-12-03",
+        sections: [
+          {
+            title: "Документы Word 97–2003",
+            items: [
+              "Чат принимает файлы DOC. Агент сам преобразует их перед чтением и по запросу отдаёт результат в формате DOCX.",
+            ],
+          },
+        ],
+      },
+      {
         date: "2026-11-30",
         sections: [
           {

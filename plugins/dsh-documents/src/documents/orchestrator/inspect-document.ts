@@ -102,6 +102,12 @@ export async function inspectDocument(
     }
     result.structure = { ...facts };
     if (sniffed.macroEnabled === true) result.macroEnabled = true;
+  } else if (sniffed.format === "doc") {
+    if (sniffed.macroEnabled === true) result.macroEnabled = true;
+    warnings.push({
+      code: "METADATA_PARTIALLY_EXTRACTED",
+      message: "Word 97–2003 structure is available after conversion to DOCX",
+    });
   } else if (sniffed.format === "markdown") {
     const text = bytes.toString("utf8");
     result.structure = markdownStructure(text);

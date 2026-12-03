@@ -23,7 +23,8 @@ import {
 export const DOCUMENT_TO_MARKDOWN_TOOL = "document_to_markdown";
 
 const DESCRIPTION = [
-  "Extract a DOCX or PDF into Markdown.",
+  "Read attached Word documents (DOC and DOCX) and PDF as Markdown.",
+  "Word 97–2003 DOC is automatically converted to DOCX before reading. Pass the original attachment path directly.",
   "Supports structured extraction, tables and images, and applies OCR when the document has no text layer.",
   "Returns the Markdown plus the extracted file's path inside its artifact bundle, relative to the session workspace.",
 ].join(" ");
@@ -142,6 +143,7 @@ export function createDocumentToMarkdownTool(options: DocumentToolOptions) {
       },
     },
     timeoutMs:
+      options.runtime.config.libreoffice.timeoutMs +
       options.runtime.config.docling.timeoutMs +
       options.runtime.config.markitdown.timeoutMs +
       30_000,

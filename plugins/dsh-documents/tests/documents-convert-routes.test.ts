@@ -27,6 +27,8 @@ describe("document_convert", () => {
     expect(CONVERSION_ROUTES).toEqual([
       ["md", "docx"],
       ["md", "pdf"],
+      ["doc", "docx"],
+      ["doc", "md"],
       ["docx", "pdf"],
       ["docx", "md"],
       ["pdf", "md"],

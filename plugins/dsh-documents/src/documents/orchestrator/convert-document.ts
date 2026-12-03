@@ -5,6 +5,7 @@
  *
  * ```text
  * MD   → DOCX, PDF
+ * DOC  → DOCX, MD
  * DOCX → PDF, MD
  * PDF  → MD
  * ```
@@ -35,18 +36,22 @@ import {
   describeUnsupported,
   mediaTypeFor,
   sniffDocument,
-  supportedFormatOf,
+  sourceFormatOf,
 } from "../security/file-types.js";
+import { sanitizeFilename } from "../security/paths.js";
 import type {
+  ConvertedDocument,
   CreateFormat,
   DocumentConvertInput,
   DocumentConvertResult,
   DocumentFileResult,
   DocumentFormat,
+  DocumentSourceFormat,
   DocumentWarning,
 } from "../types.js";
 import { createDocument } from "./create-document.js";
 import { extractToMarkdown } from "./extract-document.js";
+import { normalizeLegacyWord } from "./normalize-legacy-word.js";
 import type { CacheSpec } from "./cache-spec.js";
 import {
   ensureArtifactRoot,
@@ -59,18 +64,20 @@ import { withRenderSlot, type DocumentRuntimeDeps } from "./runtime-deps.js";
 
 /** Routes this pipeline implements (source → target). */
 export const CONVERSION_ROUTES: readonly (readonly [
-  DocumentFormat,
+  DocumentSourceFormat,
   DocumentFormat,
 ])[] = [
   ["md", "docx"],
   ["md", "pdf"],
+  ["doc", "docx"],
+  ["doc", "md"],
   ["docx", "pdf"],
   ["docx", "md"],
   ["pdf", "md"],
 ];
 
 function routeIsSupported(
-  source: DocumentFormat,
+  source: DocumentSourceFormat,
   target: DocumentFormat,
 ): boolean {
   return CONVERSION_ROUTES.some(
@@ -98,10 +105,10 @@ export async function convertDocument(
   const inputPath = await resolveInputPath(config, scope, input.file, "file");
   const bytes = await readInputBytes(inputPath, config, "file");
   const sniffed = sniffDocument(bytes, inputPath);
-  const sourceFormat = supportedFormatOf(sniffed);
+  const sourceFormat = sourceFormatOf(sniffed);
   if (sourceFormat === undefined) {
     throw new DocumentError(
-      sniffed.format === "docm"
+      sniffed.macroEnabled === true || sniffed.format === "docm"
         ? "MACRO_ENABLED_DOCUMENT"
         : "UNSUPPORTED_FORMAT",
       describeUnsupported(sniffed, inputPath),
@@ -166,7 +173,14 @@ export async function convertDocument(
     );
   }
 
-  return await convertDocxToPdf(deps, input, scope, inputPath, bytes);
+  return await convertOfficeDocument(
+    deps,
+    input,
+    scope,
+    inputPath,
+    bytes,
+    sourceFormat === "doc" ? "doc" : "docx",
+  );
 }
 
 /** Markdown input: the create pipeline is the route, so nothing is duplicated. */
@@ -202,32 +216,40 @@ async function convertMarkdown(
   };
 }
 
-/** DOCX input, PDF output: render nothing, convert the document as it is. */
-async function convertDocxToPdf(
+/** Office inputs retain their layout and bypass Markdown rendering. */
+async function convertOfficeDocument(
   deps: DocumentRuntimeDeps,
   input: DocumentConvertInput,
   scope: Awaited<ReturnType<typeof resolveDocumentScope>>,
   inputPath: string,
   bytes: Buffer,
+  sourceFormat: "doc" | "docx",
 ): Promise<DocumentConvertResult> {
   const config = deps.config;
   await ensureArtifactRoot(scope);
   const { artifactId, dir: artifactDir } = await scope.store.create(
     deps.now().getTime(),
   );
-  const stem = (
-    input.filename ?? path.basename(inputPath).replace(/\.[^.]+$/u, "")
-  )
+  const fallbackName = path.basename(inputPath, path.extname(inputPath));
+  const stem = (input.filename ?? fallbackName)
     .replace(/[^A-Za-z0-9._-]+/gu, "-")
     .replace(/^-+|-+$/gu, "");
-  const outputFile = `${stem === "" ? "document" : stem}.pdf`;
+  const format: CreateFormat = sourceFormat === "doc" ? "docx" : "pdf";
+  const outputFile =
+    sourceFormat === "doc"
+      ? sanitizeFilename(
+          input.filename?.replace(/\.docx$/iu, ""),
+          fallbackName,
+          ".docx",
+        )
+      : `${stem === "" ? "document" : stem}.pdf`;
   const spec: CacheSpec = {
     inputSha256: sha256Hex(bytes),
     inputFilename: path.basename(inputPath),
   };
   const cache = await createCache(deps, scope.store, {
-    sourceFormat: "docx",
-    targetFormat: "pdf",
+    sourceFormat,
+    targetFormat: format,
     inputSha256: spec.inputSha256,
     inputFilename: spec.inputFilename,
     providers: [
@@ -240,8 +262,8 @@ async function convertDocxToPdf(
   });
   const cached = await cache?.lookup(artifactId, () => outputFile);
   if (cached !== undefined) {
-    const files = cached.outputs.map((output) => ({
-      format: "pdf" as const,
+    const files = cached.outputs.map<DocumentFileResult>((output) => ({
+      format,
       path: output.path,
       mediaType: output.mediaType,
       size: output.size,
@@ -253,6 +275,7 @@ async function convertDocxToPdf(
       scope,
       artifactId,
       operation: "document_convert",
+      sourceFormat,
       inputPath,
       bytes,
       files,
@@ -265,7 +288,7 @@ async function convertDocxToPdf(
     return {
       artifactId,
       files,
-      source: { path: inputPath, format: "docx" },
+      source: { path: inputPath, format: sourceFormat },
       warnings: cached.warnings,
       manifestPath,
     };
@@ -280,24 +303,39 @@ async function convertDocxToPdf(
         bytes,
       );
     }
-    const outputPath = path.join(artifactDir, outputFile);
-    const converted = await withRenderSlot(
-      deps,
-      scope.signal,
-      async () =>
-        await deps.providers.converter.convert({
+    let converted: ConvertedDocument;
+    if (sourceFormat === "doc") {
+      const normalized = await normalizeLegacyWord(
+        deps,
+        bytes,
+        workDir,
+        scope.signal,
+      );
+      const written = await scope.store.write(
+        path.join(artifactId, outputFile),
+        normalized.bytes,
+      );
+      converted = {
+        ...written,
+        backend: normalized.backend,
+        warnings: normalized.warnings,
+      };
+    } else {
+      converted = await withRenderSlot(deps, scope.signal, () =>
+        deps.providers.converter.convert({
           inputPath,
-          outputPath,
+          outputPath: path.join(artifactDir, outputFile),
           workDir,
           ...(scope.signal === undefined ? {} : { signal: scope.signal }),
         }),
-    );
+      );
+    }
     warnings.push(...converted.warnings);
 
     const file: DocumentFileResult = {
-      format: "pdf",
+      format,
       path: converted.path,
-      mediaType: mediaTypeFor("pdf"),
+      mediaType: mediaTypeFor(format),
       size: converted.size,
       sha256: converted.sha256,
       status: "created",
@@ -307,7 +345,7 @@ async function convertDocxToPdf(
       operation: "document_convert",
       createdAt: deps.now().toISOString(),
       input: {
-        format: "docx",
+        format: sourceFormat,
         sha256: spec.inputSha256,
         filename: path.basename(inputPath),
         bytes: bytes.length,
@@ -327,8 +365,8 @@ async function convertDocxToPdf(
 
     deps.logger.info("documents.convert", {
       artifactId,
-      from: "docx",
-      to: "pdf",
+      from: sourceFormat,
+      to: format,
       backend: converted.backend.provider,
       bytes: bytes.length,
       outBytes: converted.size,
@@ -341,9 +379,9 @@ async function convertDocxToPdf(
           role: "convert",
           artifactId,
           outputName: path.basename(converted.path),
-          format: "pdf",
+          format,
           path: converted.path,
-          mediaType: mediaTypeFor("pdf"),
+          mediaType: mediaTypeFor(format),
           sha256: converted.sha256,
         },
       ],
@@ -353,7 +391,7 @@ async function convertDocxToPdf(
     return {
       artifactId,
       files: [file],
-      source: { path: inputPath, format: "docx" },
+      source: { path: inputPath, format: sourceFormat },
       warnings,
       manifestPath,
     };
@@ -386,6 +424,7 @@ async function writeCacheManifest(options: {
   readonly scope: Awaited<ReturnType<typeof resolveDocumentScope>>;
   readonly artifactId: string;
   readonly operation: "document_convert";
+  readonly sourceFormat: "doc" | "docx";
   readonly inputPath: string;
   readonly bytes: Buffer;
   readonly files: readonly DocumentFileResult[];
@@ -400,7 +439,7 @@ async function writeCacheManifest(options: {
     operation: options.operation,
     createdAt: options.deps.now().toISOString(),
     input: {
-      format: "docx",
+      format: options.sourceFormat,
       sha256: sha256Hex(options.bytes),
       filename: path.basename(options.inputPath),
       bytes: options.bytes.length,

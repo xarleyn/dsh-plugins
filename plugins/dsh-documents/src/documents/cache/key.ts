@@ -15,7 +15,12 @@
 
 import type { ResolvedDocumentsConfig } from "../config.js";
 import { sha256Hex } from "../artifacts/store.js";
-import type { DocumentFormat, ExtractionMode, OcrMode } from "../types.js";
+import type {
+  DocumentFormat,
+  DocumentSourceFormat,
+  ExtractionMode,
+  OcrMode,
+} from "../types.js";
 
 /** Operations whose provider work is cached. */
 export type DocumentCacheOperation = "document_convert";
@@ -121,7 +126,7 @@ function configFingerprint(
 
 export interface CacheKeyInput {
   readonly operation: DocumentCacheOperation;
-  readonly sourceFormat: DocumentFormat;
+  readonly sourceFormat: DocumentSourceFormat;
   readonly targetFormat: DocumentFormat;
   /** SHA-256 of the input bytes; the content that would be converted. */
   readonly inputSha256: string;
@@ -162,7 +167,7 @@ export function cacheKey(input: CacheKeyInput): string {
 
 export interface ExtractCacheKeyInput {
   readonly config: ResolvedDocumentsConfig;
-  readonly scopeFormat: DocumentFormat;
+  readonly scopeFormat: DocumentSourceFormat;
   readonly targetFormat: DocumentFormat;
   readonly inputSha256: string;
   readonly inputFilename: string;
@@ -198,7 +203,7 @@ export function extractionCacheKey(input: ExtractCacheKeyInput): string {
 
 export interface ConvertCacheKeyInput {
   readonly config: ResolvedDocumentsConfig;
-  readonly sourceFormat: DocumentFormat;
+  readonly sourceFormat: DocumentSourceFormat;
   readonly targetFormat: DocumentFormat;
   readonly inputSha256: string;
   readonly inputFilename: string;

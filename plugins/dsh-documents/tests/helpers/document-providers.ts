@@ -15,6 +15,7 @@ import { sha256OfFile } from "../../src/documents/artifacts/store.js";
 import { DocumentError } from "../../src/documents/errors.js";
 import type { ProviderSet } from "../../src/documents/providers/registry.js";
 import type {
+  ConvertLegacyWordInput,
   ConvertPdfInput,
   ConvertedDocument,
   DocumentExtractor,
@@ -29,7 +30,7 @@ import { docxBytes, pdfBytes, pngDataUri } from "./document-fixtures.js";
 export interface StubCalls {
   readonly docx: RenderDocxInput[];
   readonly pdf: RenderPdfInput[];
-  readonly convert: ConvertPdfInput[];
+  readonly convert: (ConvertPdfInput | ConvertLegacyWordInput)[];
   readonly extract: ExtractInput[];
 }
 
@@ -112,11 +113,17 @@ export function stubProviderSet(
       return converterVersion;
     },
     supports: (source: string, target: string) =>
-      source === "docx" && target === "pdf",
-    async convert(input: ConvertPdfInput): Promise<ConvertedDocument> {
+      (source === "docx" && target === "pdf") ||
+      (source === "doc" && target === "docx"),
+    async convert(
+      input: ConvertPdfInput | ConvertLegacyWordInput,
+    ): Promise<ConvertedDocument> {
       calls.convert.push(input);
       if (options.pdfError !== undefined) throw options.pdfError;
-      const bytes = options.pdfOutput ?? pdfBytes({ pages: 2 });
+      const bytes =
+        "targetFormat" in input
+          ? docxBytes({ headings: ["Fixture"] })
+          : (options.pdfOutput ?? pdfBytes({ pages: 2 }));
       await writeFile(input.outputPath, bytes);
       return {
         path: input.outputPath,

@@ -64,6 +64,7 @@ export const DEFAULT_QA_TEXT_EXTENSIONS: readonly string[] = Object.freeze([
  */
 export const DEFAULT_QA_DOCUMENT_EXTENSIONS: readonly string[] = Object.freeze([
   "docx",
+  "doc",
   "pdf",
 ]);
 

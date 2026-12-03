@@ -33,7 +33,7 @@ export function createDocumentConvertTool(options: DocumentToolOptions) {
     description: [
       "Convert a supported document to another supported document format using the managed document pipeline.",
       `Supported routes: ${describeRoutes()}.`,
-      "Markdown targets extract the text; DOCX → PDF keeps the Word layout. Anything else is refused instead of being attempted.",
+      "Use DOC → DOCX to return a converted Word 97–2003 attachment as a downloadable DOCX. Markdown targets extract the text.",
     ].join(" "),
     parameters: {
       file: fileParameter(),

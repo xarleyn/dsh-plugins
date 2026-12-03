@@ -19,7 +19,7 @@ import type {
   BackendStatus,
   CreateFormat,
   DocumentCapabilities,
-  DocumentFormat,
+  DocumentSourceFormat,
   DocumentHealth,
 } from "./types.js";
 import { CONVERSION_ROUTES } from "./orchestrator/convert-document.js";
@@ -135,13 +135,16 @@ export function documentCapabilities(options: {
 }): DocumentCapabilities {
   const config = options.config;
   const create: CreateFormat[] = [...config.create.allowFormats];
-  const extract: DocumentFormat[] = [];
+  const extract: DocumentSourceFormat[] = [];
   if (options.providers.docling !== undefined) extract.push("docx", "pdf");
   else if (options.providers.markitdown !== undefined)
     extract.push("docx", "pdf");
+  const legacyWord = options.providers.converter.supports("doc", "docx");
+  if (legacyWord && extract.includes("docx")) extract.push("doc");
   const convert = CONVERSION_ROUTES.filter(([from, to]) => {
     if (from === "md")
       return to === "docx" ? create.includes("docx") : create.includes("pdf");
+    if (from === "doc" && to === "docx") return legacyWord;
     return extract.includes(from);
   }).map(([from, to]) => [from, to] as const);
   return {
