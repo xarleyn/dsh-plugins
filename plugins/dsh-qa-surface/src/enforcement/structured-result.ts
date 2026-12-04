@@ -15,7 +15,11 @@ import { qaAgentScope } from "../agent-scope.js";
  */
 export function isDelegatedStructuredResult(
   ctx: Context,
-  { agent, definition, name }: ToolExecution,
+  {
+    agent,
+    definition,
+    name,
+  }: Pick<ToolExecution, "agent" | "definition" | "name">,
 ): boolean {
   if (name !== "structured_output" || agent === undefined || !definition)
     return false;

@@ -418,6 +418,8 @@ export class QaIntegrations extends TypertRemoteService {
       broker: this.broker,
       principalForSession: (sessionId) =>
         this.owner.qaSurface.principalForSession(sessionId),
+      reviewerSourceForTool: (sessionId, name) =>
+        this.owner.qaSurface.reviewerSourceForTool?.(sessionId, name),
       ...toolOptions,
     }).map((definition) => this.owner.tools.register(definition));
     this.toolRemovers = [removeAdmission, ...removers];

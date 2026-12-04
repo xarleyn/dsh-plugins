@@ -38,6 +38,10 @@ export interface IntegrationToolOptions {
   readonly principalForSession: (
     sessionId: string,
   ) => IntegrationPrincipal | undefined;
+  readonly reviewerSourceForTool?: (
+    sessionId: string,
+    name: string,
+  ) => string | undefined;
   /** Mount the Bitrix24 timeline-comment tool; default stays read-only. */
   readonly bitrix24CrmCommentWrite?: boolean;
   /**
@@ -132,6 +136,12 @@ export function createIntegrationTools(
     managedServiceCredentialsEnabled:
       options.managedServiceCredentialsEnabled === true,
   };
+  const reviewerReads = {
+    ...shared,
+    ...(options.reviewerSourceForTool === undefined
+      ? {}
+      : { reviewerSourceForTool: options.reviewerSourceForTool }),
+  };
   return [
     ...(mounted("bitrix24")
       ? createBitrix24Tools({
@@ -139,10 +149,10 @@ export function createIntegrationTools(
           crmCommentWrite: options.bitrix24CrmCommentWrite === true,
         })
       : []),
-    ...(mounted("confluence") ? createConfluenceTools(shared) : []),
+    ...(mounted("confluence") ? createConfluenceTools(reviewerReads) : []),
     ...(mounted("gitlab") ? createGitlabTools(shared) : []),
     ...(mounted("teamcity") ? createTeamcityTools(shared) : []),
-    ...(mounted("jira") ? createJiraTools(shared) : []),
+    ...(mounted("jira") ? createJiraTools(reviewerReads) : []),
     ...(mounted("testit") ? createTestitTools(shared) : []),
     ...(mounted("weblate") ? createWeblateTools(shared) : []),
     ...(enabled === undefined || enabled.some(isDirectusProviderId)

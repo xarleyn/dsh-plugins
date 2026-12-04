@@ -124,6 +124,14 @@ export async function startRestrictedExpert(
           agent,
           budget.allowedTools,
         );
+      if (spec.outputSchema !== undefined && filter !== undefined) {
+        const allowed = new Set(filter.allow);
+        agent.ctx.tools.guard?.(({ name }) =>
+          name === "structured_output" || allowed.has(name)
+            ? undefined
+            : "This tool is outside the reviewer's configured tool policy.",
+        );
+      }
       applied = true;
     } catch (cause) {
       throw new DomainExpertsError(

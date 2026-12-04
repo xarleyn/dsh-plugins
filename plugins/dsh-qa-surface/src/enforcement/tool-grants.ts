@@ -84,6 +84,17 @@ export class QaAgentToolGrants {
     return this.tools;
   }
 
+  forReviewer(agent: Agent, tools: readonly string[]): QaAgentToolGrants {
+    return new QaAgentToolGrants({
+      agent,
+      baseTools: tools,
+      grantableTools: [],
+      agentLocalTools: new Set(),
+      descriptors: this.options.descriptors,
+      logger: this.options.logger,
+    });
+  }
+
   /**
    * Whether the tool is callable for the agent at all, masks aside.
    *

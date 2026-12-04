@@ -8,6 +8,12 @@ import { ArchiveGateway } from "./search-sources/gateway.js";
 import { parseSlashLine as parseSourceLine } from "./slash/parser.js";
 import { QaCodeSourceSelection } from "./code-source-selection.js";
 import { qaDelegatedHeader } from "./shared/session-lineage.js";
+import { qaAgentScope } from "./agent-scope.js";
+import { isDelegatedStructuredResult } from "./enforcement/structured-result.js";
+import {
+  visibleToolDefinition,
+  visibleToolDefinitions,
+} from "./tool-registry.js";
 import type { QaChatCodeSources } from "./types/code-sources.js";
 import { defaultAccountsFilePath } from "./accounts/store.js";
 import { QaChatSharingStore } from "./chat-sharing/store.js";
@@ -952,6 +958,23 @@ export class QaSurface extends TypertRemoteService {
       () => () => this.integrationPrincipals.clear(),
       "dsh-qa-surface.integration-principals",
     );
+    ctx.on(
+      "agent/created",
+      ({ agent }) => {
+        const parent = this.answerReviewerParent(agent);
+        if (parent === undefined) return;
+        const tools = visibleToolDefinitions(
+          agent.ctx.tools,
+          qaAgentScope(agent),
+        );
+        this.admission.installReviewSkills(
+          parent,
+          agent,
+          tools.map(({ name }) => name),
+        );
+      },
+      { global: true },
+    );
     ctx.effect(() => async () => this.logger.close(), "dsh-qa-surface.logger");
     ctx.effect(
       () => () => this.admission.dispose(),
@@ -1203,6 +1226,55 @@ export class QaSurface extends TypertRemoteService {
   /** Scoped tool variants use the role's live grants when preparing a model step. */
   toolAllowedForAgent(agent: Agent, name: string): boolean | undefined {
     return this.admission.toolAllowedForAgent(agent, name);
+  }
+
+  /** The native descriptor and private capture identify a host-started answer review. */
+  private answerReviewerParent(reviewer: Agent): Agent | undefined {
+    const header = reviewer.session.header;
+    if (header.origin !== "subagent" || header.parentSession === undefined)
+      return undefined;
+    const events: readonly { type: string; data?: unknown }[] =
+      reviewer.session.snapshotEvents();
+    const descriptor = events.find(
+      ({ type }) => type === "subagent/descriptor",
+    );
+    if (
+      (descriptor?.data as { label?: unknown } | undefined)?.label !==
+      "domain-expert:answer-reviewer"
+    )
+      return undefined;
+    const name = "structured_output";
+    const definition = visibleToolDefinition(
+      this.ctx.tools,
+      name,
+      qaAgentScope(reviewer),
+    );
+    if (
+      definition === undefined ||
+      !isDelegatedStructuredResult(this.ctx, {
+        agent: reviewer,
+        definition,
+        name,
+      })
+    )
+      return undefined;
+    const parent = this.ctx.agents.get(header.parentSession);
+    return parent !== undefined &&
+      !qaDelegatedHeader(parent.session.header) &&
+      this.principalForSession(String(parent.session.id)) !== undefined
+      ? parent
+      : undefined;
+  }
+
+  /** Integration tools opt in per validated read; regular child sessions stay unbound. */
+  reviewerSourceForTool(sessionId: string, tool: string): string | undefined {
+    const reviewer = this.ctx.agents.get(SessionId(sessionId));
+    const parent =
+      reviewer === undefined ? undefined : this.answerReviewerParent(reviewer);
+    return parent !== undefined &&
+      this.admission.reviewToolAllowed(parent, tool)
+      ? String(parent.session.id)
+      : undefined;
   }
 
   /** Shared credentials use the current role assignment even in an older chat. */

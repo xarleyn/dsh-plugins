@@ -39,6 +39,7 @@ import {
   type QaSessionModelPolicy,
 } from "./access/model-policy.js";
 import { installQaSkillPolicy } from "./enforcement/skill-policy.js";
+import type { QaAgentToolGrants } from "./enforcement/tool-grants.js";
 import { SOURCE_READER_TOOL } from "./search-sources/tool.js";
 import type { SourceTurns } from "./search-sources/turns.js";
 import { installInheritableMask } from "./enforcement/tool-mask.js";
@@ -52,6 +53,9 @@ import { qaUserWorkspaceDenial } from "./user-workspace.js";
 
 interface AppliedPolicy {
   readonly effectiveTools: () => ReadonlySet<string>;
+  readonly skillPolicy?: Pick<QaResolvedSessionPolicy, "policy" | "skills"> & {
+    readonly grants: QaAgentToolGrants;
+  };
   readonly fingerprint: string;
   readonly disposeGuard: () => void;
   /** Owns the scoped restriction; disposed to lift the agent's tool mask. */
@@ -898,6 +902,15 @@ export class QaPolicyAdmission {
         }
         this.appliedPolicies.set(agent, {
           effectiveTools: () => grants?.effectiveTools() ?? allowed,
+          ...(capability === undefined || grants === undefined
+            ? {}
+            : {
+                skillPolicy: {
+                  policy: capability.policy,
+                  skills: capability.skills,
+                  grants,
+                },
+              }),
           fingerprint,
           disposeGuard,
           disposeTools,
@@ -1122,6 +1135,49 @@ export class QaPolicyAdmission {
 
   toolAllowedForAgent(agent: Agent, name: string): boolean | undefined {
     return this.appliedPolicies.get(agent)?.effectiveTools().has(name);
+  }
+
+  reviewToolAllowed(parent: Agent, name: string): boolean {
+    return this.ceilings.get(String(parent.session.id))?.has(name) === true;
+  }
+
+  installReviewSkills(
+    parent: Agent,
+    reviewer: Agent,
+    tools: readonly string[],
+  ): void {
+    if (!tools.includes("skill")) return;
+    const source = this.appliedPolicies.get(parent)?.skillPolicy;
+    if (source === undefined || !this.reviewToolAllowed(parent, "skill")) {
+      reviewer.ctx.tools.guard(({ name }) =>
+        name === "skill"
+          ? "The source chat has no QA skill policy."
+          : undefined,
+      );
+      return;
+    }
+    const baseTools = tools.filter((name) =>
+      this.reviewToolAllowed(parent, name),
+    );
+    const grants = source.grants.forReviewer(reviewer, baseTools);
+    reviewer.ctx.effect(() => {
+      const dispose = installQaSkillPolicy({
+        agent: reviewer,
+        policy: {
+          ...source.policy,
+          tools: baseTools,
+          grantableTools: [],
+          userSkills: [],
+        },
+        discovered: source.skills,
+        grants,
+        logger: this.logger,
+      });
+      return () => {
+        dispose();
+        grants.dispose();
+      };
+    });
   }
 
   /** Disabling search lifts only its additional restrictions. Never restart an
