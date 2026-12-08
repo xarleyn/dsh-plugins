@@ -1,3 +1,5 @@
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createScope } from "@deepseek-ai/dsh-scope";
@@ -24,8 +26,10 @@ async function agentRegistry(options: {
   readonly local?: readonly string[];
 }) {
   const ctx = new Context();
+  await ctx.plugin(SessionProjections);
   await ctx.plugin(SystemPrompt, {});
   await ctx.plugin(ToolRuntime);
+  await ctx.plugin(NativeRegistry);
   for (const name of options.global) ctx.tools.register(tool(name));
   const agent = {
     id: "agent-a",

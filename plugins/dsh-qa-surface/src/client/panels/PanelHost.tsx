@@ -116,7 +116,7 @@ function panelTitle(definition: QaSurfacePanelDefinition): string {
 }
 
 function useAvailableWidth(
-  root: React.RefObject<HTMLElement>,
+  root: React.RefObject<HTMLElement | null>,
   activationKey: string | undefined,
 ): number {
   const [width, setWidth] = useState(() =>

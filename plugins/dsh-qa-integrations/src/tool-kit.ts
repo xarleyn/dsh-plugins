@@ -74,6 +74,10 @@ export interface ProviderToolFactoryOptions {
   readonly principalForSession: (
     sessionId: string,
   ) => IntegrationPrincipal | undefined;
+  readonly reviewerSourceForTool?: (
+    sessionId: string,
+    name: string,
+  ) => string | undefined;
   /**
    * Whether this deployment hands out managed service credentials at all. The
    * ceiling is a property of those credentials, so with the slice off a warning
@@ -110,6 +114,7 @@ export function createToolKit(options: ToolKitOptions) {
     exec: ToolExecution,
     operation: string,
     input: Readonly<Record<string, unknown>>,
+    toolName?: string,
   ) => {
     const id = exec.agent?.session?.header?.id;
     if (id === undefined || String(id).trim() === "") {
@@ -118,7 +123,11 @@ export function createToolKit(options: ToolKitOptions) {
         "QA principal is required",
       );
     }
-    const sessionId = String(id);
+    const sessionId =
+      options.operations[operation]?.security.effect === "read" &&
+      toolName !== undefined
+        ? (options.reviewerSourceForTool?.(String(id), toolName) ?? String(id))
+        : String(id);
     const principal = options.principalForSession(sessionId);
     if (principal === undefined) {
       throw new IntegrationError(
@@ -169,6 +178,7 @@ export function createToolKit(options: ToolKitOptions) {
           exec,
           definition.operation,
           definition.input(args as Record<string, unknown>),
+          definition.name,
         ),
     });
   };

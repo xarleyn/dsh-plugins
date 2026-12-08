@@ -4,6 +4,7 @@
  * @module client/sections/diagnostics
  */
 
+import type { JSX } from "react";
 import { useState } from "react";
 import type { DiagnoseReport } from "../../types.js";
 import type { CardFace } from "./common.js";

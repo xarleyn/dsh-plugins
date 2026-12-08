@@ -163,7 +163,7 @@ export function harness(
   const skillNames = [...(catalog.skills ?? [])];
   const ctx = {
     tools: {
-      schemas: () => (catalog.tools ?? []).map((name) => ({ name })),
+      getAll: () => (catalog.tools ?? []).map((name) => ({ name })),
     },
     get: (service: string) => {
       const declared = catalog.declared ?? [];

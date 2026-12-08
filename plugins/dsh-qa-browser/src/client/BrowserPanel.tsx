@@ -17,8 +17,6 @@
  * overwrite it. This file assembles the two into the chrome.
  */
 import { useState } from "react";
-import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots";
-import { QA_SURFACE_PANEL_SLOT } from "@yadsh/dsh-qa-surface/client/panels";
 import type { QaSurfacePanelOwnerProps } from "@yadsh/dsh-qa-surface/client/panels";
 import type { TypertRemoteNamespace } from "@deepseek-ai/dsh-typert-protocol";
 
@@ -37,9 +35,7 @@ import { useBrowserSession } from "./use-browser-session.js";
 
 export type BrowserPanelRemote = TypertRemoteNamespace<"qaBrowser">;
 
-export interface BrowserPanelProps extends PropsRuntime<
-  typeof QA_SURFACE_PANEL_SLOT
-> {
+export interface BrowserPanelProps extends QaSurfacePanelOwnerProps {
   readonly browserRemote: BrowserPanelRemote;
 }
 

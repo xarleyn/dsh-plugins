@@ -1,4 +1,4 @@
-import * as NativeExecutor from "@deepseek-ai/dsh-tool-executor-native";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,10 +25,10 @@ it("loads through Cordis and executes canonical output in the Host 0.2.0 tool ru
   // dispatch, argument/output schema checks and disposal use the real runtime.
   ctx.provide("systemPrompt", { tools: () => () => {} });
   const runtime = await ctx.plugin(ToolRuntime);
-  await ctx.plugin(NativeExecutor);
+  await ctx.plugin(NativeRegistry);
   const fiber = await ctx.plugin(plugin, { endpoint: remote.endpoint });
   try {
-    expect(ctx.tools.schemas().map((tool) => tool.name)).toEqual([
+    expect(ctx.tools.getAll().map((tool) => tool.name)).toEqual([
       "dsh_humanize_text",
       "dsh_humanizer_status",
     ]);
@@ -59,7 +59,7 @@ it("loads through Cordis and executes canonical output in the Host 0.2.0 tool ru
       expect.objectContaining({ type: "text" }),
     );
     await fiber.dispose();
-    expect(ctx.tools.schemas()).toEqual([]);
+    expect(ctx.tools.getAll()).toEqual([]);
   } finally {
     await fiber.dispose();
     await runtime.dispose();

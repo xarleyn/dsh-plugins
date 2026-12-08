@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   type RenderResult,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -191,20 +192,28 @@ describe("a visit to the QA surface", () => {
   it("leaves exactly one chat once the visitor sends a question", async () => {
     const world = harness();
     mount(world);
-    const field = await screen.findByRole("combobox");
+    const field = await screen.findByRole<HTMLTextAreaElement>("combobox");
+    await waitFor(() => expect(field.disabled).toBe(false));
     fireEvent.change(field, { target: { value: "Первый вопрос" } });
-    fireEvent.click(screen.getByRole("button", { name: "Отправить" }));
+    const send = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Отправить",
+    });
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
 
     // The chat lands in the history with the session its first question
     // materialized, and stays a single row.
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(historyRows()).toBe(1);
+    await waitFor(() => expect(world.createSession).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(world.faces.get("created-1")?.prompt).toHaveBeenCalledOnce(),
+    );
+    expect(world.list.getSnapshot().ids).toEqual(["created-1"]);
+    expect(
+      window.localStorage.getItem("dsh-qa-surface.session:v1:/qa:chats"),
+    ).toContain("created-1");
+    await waitFor(() => expect(historyRows()).toBe(1));
     expect(screen.getByTestId("qa-surface-sidebar-item").textContent).toContain(
       "Новый чат",
     );
-    expect(world.createSession).toHaveBeenCalledOnce();
   });
 });

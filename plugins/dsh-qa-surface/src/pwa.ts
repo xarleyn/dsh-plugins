@@ -95,6 +95,8 @@ export function registerQaPwaRoute(
   return webServer.register({
     kind: "prefix",
     path,
+    // Install assets are public even before a browser has a Host session.
+    auth: "anonymous",
     async handler(request, response) {
       const method = request.method ?? "";
       if (method !== "GET" && method !== "HEAD") {

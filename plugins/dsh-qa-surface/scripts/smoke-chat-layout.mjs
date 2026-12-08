@@ -338,7 +338,18 @@ export async function runChatLayoutPass(
   await page.getByTestId("qa-composer-input").fill(demoPrompt);
   await page.getByTestId("qa-composer-send").click();
   const reply = page.getByRole("heading", { name: demoTitle, exact: true });
-  await reply.waitFor();
+  try {
+    await reply.waitFor();
+  } catch (error) {
+    const notice = await page.getByTestId("qa-surface-error").allTextContents();
+    const transcript = await chat
+      .getByTestId("qa-message-content")
+      .allTextContents();
+    throw new Error(
+      `The synthetic layout answer did not arrive: ${JSON.stringify({ notice, transcript })}`,
+      { cause: error },
+    );
+  }
   if (withSearchSource) {
     await page
       .getByTestId("qa-message-content")

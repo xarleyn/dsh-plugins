@@ -5,9 +5,15 @@ import { applyFirewall } from "../src/firewall.js";
 import { FirewallMetrics, METRIC_NAMES } from "../src/metrics.js";
 
 function assembly(
-  sections: Array<{ name: string; text: string }>,
+  sections: Array<{ name: string; order: number; text: string }>,
 ): PromptAssembly {
-  return { sections, contexts: [], tools: [], variables: {} };
+  return {
+    sections,
+    systemUpdates: () => [],
+    contexts: [],
+    tools: [],
+    variables: {},
+  };
 }
 
 describe("FirewallMetrics", () => {
@@ -17,15 +23,18 @@ describe("FirewallMetrics", () => {
 
     applyFirewall(
       assembly([
-        { name: "plugin:clean", text: "12345678" },
-        { name: "plugin:noisy", text: "1234" },
+        { name: "plugin:clean", order: 0, text: "12345678" },
+        { name: "plugin:noisy", order: 0, text: "1234" },
       ]),
       { config, metrics },
     );
-    applyFirewall(assembly([{ name: "plugin:clean", text: "12345678" }]), {
-      config,
-      metrics,
-    });
+    applyFirewall(
+      assembly([{ name: "plugin:clean", order: 0, text: "12345678" }]),
+      {
+        config,
+        metrics,
+      },
+    );
 
     expect(metrics.snapshot()).toEqual({
       requestsTotal: 2,
@@ -45,13 +54,16 @@ describe("FirewallMetrics", () => {
 
   it("does not collect when metrics are disabled", () => {
     const metrics = new FirewallMetrics();
-    applyFirewall(assembly([{ name: "plugin:noisy", text: "1234" }]), {
-      config: resolveConfig({
-        blockedSections: ["plugin:noisy"],
-        metrics: { enabled: false },
-      }),
-      metrics,
-    });
+    applyFirewall(
+      assembly([{ name: "plugin:noisy", order: 0, text: "1234" }]),
+      {
+        config: resolveConfig({
+          blockedSections: ["plugin:noisy"],
+          metrics: { enabled: false },
+        }),
+        metrics,
+      },
+    );
     expect(metrics.snapshot().requestsTotal).toBe(0);
   });
 });

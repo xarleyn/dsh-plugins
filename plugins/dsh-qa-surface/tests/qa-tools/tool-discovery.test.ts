@@ -1,11 +1,13 @@
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
 import { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { ToolCallId } from "@deepseek-ai/dsh-llm";
 import { createScope } from "@deepseek-ai/dsh-scope";
 import SkillRegistry from "@deepseek-ai/dsh-skill";
 import SystemPrompt from "@deepseek-ai/dsh-system-prompt";
-import Tools, { type ResolvedToolSet } from "@deepseek-ai/dsh-tools";
-import * as NativeExecutor from "@deepseek-ai/dsh-tool-executor-native";
+import Tools from "@deepseek-ai/dsh-tools";
+import { ToolStep } from "@deepseek-ai/dsh-tools/pipeline";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { afterEach, expect, it, vi } from "vitest";
 import { QaPolicyAdmission } from "../../src/secure-session.js";
 import { QaApprovalGate } from "../../src/approvals.js";
@@ -48,9 +50,10 @@ async function setup(
   clean.push(async () => {
     await ctx.fiber.dispose();
   });
+  await ctx.plugin(SessionProjections);
   await ctx.plugin(SystemPrompt, {});
   await ctx.plugin(Tools);
-  await ctx.plugin(NativeExecutor);
+  await ctx.plugin(NativeRegistry);
   if (withSkill) {
     await ctx.plugin(SkillRegistry);
     ctx.skills.register({
@@ -211,20 +214,14 @@ async function setup(
       admission.refreshDiscoveryMode();
     },
     async step(subject = agent) {
-      const signal = new AbortController().signal;
-      const toolSet = await ctx.tools.resolve({
-        agent: subject,
-        modelSelection: { provider: "fixture", model: "fixture" },
-        signal,
-      });
-      clean.push(() => toolSet.dispose());
+      const toolStep = ToolStep.capture(ctx.tools, subject);
       return {
-        toolSet,
+        toolStep,
         names: (
           await ctx.systemPrompt.assemble({
             agent: subject,
             scope: subject,
-            toolSet,
+            toolStep,
           })
         ).tools.map((t) => t.name),
       };
@@ -232,12 +229,12 @@ async function setup(
     async call(
       name: string,
       args: object,
-      toolSet: ResolvedToolSet,
+      toolStep: ToolStep,
       subject = agent,
     ) {
       const batch = await ctx.tools.execute({
         agent: subject,
-        toolSet,
+        toolStep,
         signal: new AbortController().signal,
         calls: [
           {
@@ -260,7 +257,9 @@ it.each(["off", "observe"] as const)(
     await t.attest();
     const first = await t.step();
     expect(first.names.sort()).toEqual([...families, ...unchanged].sort());
-    expect((await t.call(families[1]!, {}, first.toolSet)).isError).toBe(false);
+    expect((await t.call(families[1]!, {}, first.toolStep)).isError).toBe(
+      false,
+    );
     const logs = JSON.stringify(t.logger.info.mock.calls);
     expect(logs.includes("tool-discovery.observe")).toBe(mode === "observe");
     expect(logs.includes("tool-discovery.used")).toBe(mode === "observe");
@@ -281,19 +280,19 @@ it("reveals only searched native tools on the next step without touching another
   expect(a.names.sort()).toEqual([...unchanged, FIND_TOOLS].sort());
   expect((await t.step(t.other)).names).toContain(write);
   expect((await t.step(t.other)).names).not.toContain(FIND_TOOLS);
-  const list = await t.call(FIND_TOOLS, { browse: true }, a.toolSet);
+  const list = await t.call(FIND_TOOLS, { browse: true }, a.toolStep);
   expect(list.isError).toBe(false);
   expect(list.content[0]).toMatchObject({
     type: "text",
     text: expect.stringContaining(write),
   });
   expect(JSON.stringify(list)).not.toContain(forbidden);
-  const denied = await t.call(FIND_TOOLS, { query: forbidden }, a.toolSet);
+  const denied = await t.call(FIND_TOOLS, { query: forbidden }, a.toolStep);
   expect(JSON.stringify(denied)).not.toContain(forbidden);
   const jira = await t.call(
     FIND_TOOLS,
     { query: "jira_search_issues" },
-    a.toolSet,
+    a.toolStep,
   );
   expect(jira.content[0]).toMatchObject({
     text: expect.stringContaining("use the matching callable jira_*"),
@@ -302,14 +301,14 @@ it("reveals only searched native tools on the next step without touching another
     text: expect.stringContaining('"status":"no_matches"'),
   });
   expect((await t.step()).names).not.toContain(write);
-  expect((await t.call(FIND_TOOLS, { query: write }, a.toolSet)).isError).toBe(
+  expect((await t.call(FIND_TOOLS, { query: write }, a.toolStep)).isError).toBe(
     false,
   );
-  expect((await t.call(write, {}, a.toolSet)).isError).toBe(true);
+  expect((await t.call(write, {}, a.toolStep)).isError).toBe(true);
   const b = await t.step();
   expect(b.names.sort()).toEqual([...a.names, write].sort());
   expect(t.calls).toEqual([]);
-  expect((await t.call(forbidden, {}, b.toolSet)).isError).toBe(true);
+  expect((await t.call(forbidden, {}, b.toolStep)).isError).toBe(true);
 
   const ownership = new QaSessionOwnership((id) =>
     t.admission.knowsSession(id),
@@ -334,7 +333,7 @@ it("reveals only searched native tools on the next step without touching another
       : next(),
   );
   for (const answer of ["rejected", "allowed-once"] as const) {
-    const pending = t.call(write, {}, b.toolSet);
+    const pending = t.call(write, {}, b.toolStep);
     await vi.waitFor(() => expect(gate.list("root")).toHaveLength(1));
     const card = gate.list("root")[0]!;
     expect(card).toMatchObject({
@@ -357,18 +356,18 @@ it("cannot discover an unactivated grant and opens only the successful skill's r
   const t = await setup("search", undefined, false, true);
   await t.attest();
   const first = await t.step();
-  const listed = await t.call(FIND_TOOLS, { browse: true }, first.toolSet);
+  const listed = await t.call(FIND_TOOLS, { browse: true }, first.toolStep);
   expect(listed.isError).toBe(false);
   expect(JSON.stringify(listed.content)).not.toContain(skillOnly);
   expect(
-    (await t.call("skill", { name: skillName }, first.toolSet)).isError,
+    (await t.call("skill", { name: skillName }, first.toolStep)).isError,
   ).toBe(false);
-  expect((await t.call(skillOnly, {}, first.toolSet)).isError).toBe(true);
+  expect((await t.call(skillOnly, {}, first.toolStep)).isError).toBe(true);
   const next = await t.step();
   expect(next.names).toContain(skillOnly);
   expect(next.names).toContain("gitlab_repository_tree");
   expect(next.names).not.toContain(write);
-  expect((await t.call(skillOnly, {}, next.toolSet)).isError).toBe(false);
+  expect((await t.call(skillOnly, {}, next.toolStep)).isError).toBe(false);
 });
 
 it.each([
@@ -381,7 +380,7 @@ it.each([
     const t = await setup("search");
     await t.attest();
     const first = await t.step();
-    const result = await t.call(FIND_TOOLS, { query }, first.toolSet);
+    const result = await t.call(FIND_TOOLS, { query }, first.toolStep);
     expect(result.isError).toBe(false);
     expect(result.content[0]).toMatchObject({
       text: expect.stringContaining(`skill({\\"name\\":\\"${skill}\\"})`),
@@ -419,33 +418,28 @@ it("keeps account-free integrations callable after repeated admission and drops 
   expect(a.names).toContain(FIND_TOOLS);
   expect(a.names).not.toContain(write);
   t.agent.ctx.tools.restrict({ deny: [write] });
-  const result = await t.call(FIND_TOOLS, { query: write }, a.toolSet);
+  const result = await t.call(FIND_TOOLS, { query: write }, a.toolStep);
   expect(result.isError).toBe(false);
   expect(JSON.stringify(result.content)).not.toContain(write);
   expect((await t.step()).names).not.toContain(write);
-  const hit = await t.call(FIND_TOOLS, { query: "переводы" }, a.toolSet);
+  const hit = await t.call(FIND_TOOLS, { query: "переводы" }, a.toolStep);
   expect(JSON.stringify(hit.content)).toContain("weblate_translation_get");
   const next = await t.step();
   expect(
-    (await t.call("weblate_translation_get", {}, next.toolSet)).isError,
+    (await t.call("weblate_translation_get", {}, next.toolStep)).isError,
   ).toBe(false);
 });
 
-it("leaves the original tools in place if an executor cannot advertise the finder", async () => {
+it("leaves the original tools in place if the root does not advertise the finder", async () => {
   const t = await setup("search");
-  t.agent.ctx.tools.setExecutor({
-    describe: (defs) => ({
-      schemas: defs
-        .filter((d) => d.name !== FIND_TOOLS)
-        .map(({ name, description, parameters }) => ({
-          name,
-          description,
-          parameters,
-        })),
-    }),
-    execute: async () => {
-      throw new Error("not used");
-    },
+  const native = new NativeRegistry.NativeToolRegistry();
+  t.agent.ctx.tools.setRoot({
+    register: (tool) => native.register(tool),
+    include: (registry) => native.include(registry),
+    get: (name, scope) =>
+      name === FIND_TOOLS ? undefined : native.get(name, scope),
+    getAll: (scope) =>
+      native.getAll(scope).filter((d) => d.name !== FIND_TOOLS),
   });
   await t.attest();
   expect((await t.step()).names.sort()).toEqual(

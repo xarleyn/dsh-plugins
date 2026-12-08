@@ -110,8 +110,8 @@ describe("dsh-plugin generator", () => {
     expect(read("LICENSE")).toBe("MIT License\n");
     expect(JSON.parse(read("compatibility.json"))).toMatchObject({
       deepseekHarness: {
-        range: ">=0.2.2-rc.3 <0.3.0-0",
-        testedReleases: ["0.2.2-rc.5"],
+        range: ">=0.2.3-alpha.3 <0.3.0-0",
+        testedReleases: ["0.2.3-alpha.3"],
       },
       node: "^22.19.0 || >=24.0.0",
     });

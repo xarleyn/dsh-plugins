@@ -7,7 +7,7 @@ function evaluate(
   config: Parameters<typeof resolveConfig>[0] = {},
 ) {
   const rules = compileRules(resolveConfig(config));
-  return evaluateSection({ name, text: "content" }, rules);
+  return evaluateSection({ name, order: 0, text: "content" }, rules);
 }
 
 describe("rule engine", () => {

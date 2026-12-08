@@ -1,3 +1,5 @@
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { describe, expect, it } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import { createScope, type Scope } from "@deepseek-ai/dsh-scope";
@@ -9,8 +11,10 @@ import ToolRuntime, { defineTool } from "@deepseek-ai/dsh-tools";
 describe("native agent scope catalog", () => {
   it("retains preset capabilities while a session mask hides tools awaiting skill activation", async () => {
     const root = new Context();
+    await root.plugin(SessionProjections);
     await root.plugin(SystemPrompt, {});
     await root.plugin(ToolRuntime);
+    await root.plugin(NativeRegistry);
     const presetKey = {};
     const agent = { session: { header: { cwd: "/demo" } } } as unknown as Agent;
     let preset!: Scope;
@@ -48,7 +52,7 @@ describe("native agent scope catalog", () => {
         "web_search",
       ]);
       scope.ctx.tools.restrict({ allow: ["read"] });
-      expect(root.tools.schemas(agent).map(({ name }) => name)).toEqual([
+      expect(root.tools.getAll(agent).map(({ name }) => name)).toEqual([
         "read",
       ]);
       expect([...(await catalog.snapshot(agent)).toolIds]).toEqual([
@@ -70,7 +74,7 @@ describe("native agent scope catalog", () => {
     } as unknown as Agent;
     const ctx = {
       tools: {
-        schemas: (view?: unknown) =>
+        getAll: (view?: unknown) =>
           view === key ? [{ name: "ask_user_question" }, { name: "read" }] : [],
       },
       get: () => ({

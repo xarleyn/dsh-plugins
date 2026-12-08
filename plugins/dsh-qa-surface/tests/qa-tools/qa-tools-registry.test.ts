@@ -1,3 +1,5 @@
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createScope } from "@deepseek-ai/dsh-scope";
@@ -36,8 +38,10 @@ function probe(name: string): QaToolDescriptor {
 /** Mount the real registry with its system-prompt dependency on a fresh context. */
 async function mount(): Promise<Context> {
   const ctx = new Context();
+  await ctx.plugin(SessionProjections);
   await ctx.plugin(SystemPrompt, {});
   await ctx.plugin(ToolRuntime);
+  await ctx.plugin(NativeRegistry);
   return ctx;
 }
 
@@ -65,7 +69,7 @@ async function mintAgent(
 
 function schemaNames(ctx: Context, agent: Agent): string[] {
   return ctx.tools
-    .schemas(agent)
+    .getAll(agent)
     .map((schema) => schema.name)
     .sort();
 }
@@ -88,7 +92,7 @@ describe("QA tools against the real tool registry", () => {
     });
     expect(schemaNames(ctx, agent)).toEqual(["qa_probe", "read"]);
     // Activation is scoped: the global view and every other agent stay clean.
-    expect(ctx.tools.schemas().map((schema) => schema.name)).toEqual(["read"]);
+    expect(ctx.tools.getAll().map((schema) => schema.name)).toEqual(["read"]);
   });
 
   it("stays visible through an allow-list restriction of inherited tools", async () => {

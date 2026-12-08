@@ -15,7 +15,7 @@ import SessionStore, {
 } from "@deepseek-ai/dsh-session";
 import SessionProjectionRegistry from "@deepseek-ai/dsh-session-projection";
 import SystemPrompt from "@deepseek-ai/dsh-system-prompt";
-import * as NativeExecutor from "@deepseek-ai/dsh-tool-executor-native";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import ToolRuntime, { defineTool } from "@deepseek-ai/dsh-tools";
 import { expect, it, onTestFinished } from "vitest";
 import { QaModelSelectionError } from "../../src/access/model-choices.js";
@@ -112,7 +112,7 @@ async function harness(
   await ctx.plugin(SessionProjectionRegistry);
   await ctx.plugin(SystemPrompt, { includeRuntimeContext: false });
   await ctx.plugin(ToolRuntime);
-  await ctx.plugin(NativeExecutor);
+  await ctx.plugin(NativeRegistry);
   await ctx.plugin(AgentRegistry);
   await ctx.plugin(AgentLoop, { agents: [] });
   const adapter = new ScriptedAdapter(actions);

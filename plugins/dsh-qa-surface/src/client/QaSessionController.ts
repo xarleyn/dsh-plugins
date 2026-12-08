@@ -1558,6 +1558,7 @@ export class QaSessionController {
       if (!result.ok) throw new Error("The Host refused to create the branch.");
       this.accounts?.onSessionCreated(result.value);
       this.chats.addChat(result.value);
+      this.chatsRevision += 1;
       if (
         this.disposed ||
         operation !== this.generation ||
@@ -2159,11 +2160,13 @@ export class QaSessionController {
       allowCompatibilityReadOnly = false,
     } = options;
     const retainAttemptedAt = Date.now();
+    const retention = {
+      source: QA_SURFACE_SESSION_SOURCE,
+      facets: { conversation: true },
+    } as const;
     let reference: SessionReference;
     try {
-      reference = this.sessions.retain(id as SessionId, {
-        source: QA_SURFACE_SESSION_SOURCE,
-      });
+      reference = this.sessions.retain(id as SessionId, retention);
     } catch (error) {
       if (this.catalogLists(id)) {
         // The catalog of this browser already names the session, so the Host
@@ -2187,9 +2190,7 @@ export class QaSessionController {
       // The row is here, so a refusal now answers a catalog that lists the
       // session: a different fact than the race, and the caller reads it as it
       // stands rather than as the stale refusal of the window before.
-      reference = this.sessions.retain(id as SessionId, {
-        source: QA_SURFACE_SESSION_SOURCE,
-      });
+      reference = this.sessions.retain(id as SessionId, retention);
     }
     let binding: SessionBinding | undefined = this.sessions.binding(
       id as SessionId,
@@ -2304,6 +2305,8 @@ export class QaSessionController {
         this.chatSessionId = String(binding.session.sessionId);
         this.viewingSubagent = null;
         this.chats.addChat(String(binding.session.sessionId));
+        // The catalog row can render before admission adds it to our index.
+        this.chatsRevision += 1;
         this.accounts?.onSessionCreated(String(binding.session.sessionId));
       }
     } catch (error) {

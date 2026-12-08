@@ -1,4 +1,4 @@
-import * as NativeExecutor from "@deepseek-ai/dsh-tool-executor-native";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { Context } from "@deepseek-ai/cordis";
 import AgentRegistry, { type Agent } from "@deepseek-ai/dsh-agent";
 import AgentLoop from "@deepseek-ai/dsh-agent-loop";
@@ -77,7 +77,7 @@ it.each(["before", "after", "request", "retry"] as const)(
     await ctx.plugin(SessionProjectionRegistry);
     await ctx.plugin(SystemPrompt, { includeRuntimeContext: false });
     await ctx.plugin(ToolRuntime);
-    await ctx.plugin(NativeExecutor);
+    await ctx.plugin(NativeRegistry);
     await ctx.plugin(SkillRegistry);
     ctx.skills.register({
       name: "demo-skill",

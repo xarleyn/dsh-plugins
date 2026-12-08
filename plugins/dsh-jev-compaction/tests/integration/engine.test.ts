@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
 import { Session, SessionId } from "@deepseek-ai/dsh-session";
 import type { Session as DshSession } from "@deepseek-ai/dsh-session";
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
 import { JevCompactionEngine } from "../../src/backend/engine.js";
 import { resolveJevEngineConfig } from "../../src/backend/config.js";
 import type { JevEngineConfig } from "../../src/backend/config.js";
@@ -119,6 +120,7 @@ function buildEngine(
   contextWindow = 10_000,
 ): { engine: JevCompactionEngine; ctx: Context } {
   const ctx = new Context();
+  new SessionProjections(ctx);
   const meter = contentTokenMeter();
   (
     ctx as unknown as {

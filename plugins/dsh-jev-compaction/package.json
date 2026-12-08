@@ -75,7 +75,7 @@
     "@deepseek-ai/dsh-client-ui-slots": "catalog:dsh",
     "@deepseek-ai/dsh-home-paths": "catalog:dsh",
     "@deepseek-ai/dsh-tools": "catalog:dsh",
-    "react": "^18.2.0"
+    "react": "^18.2.0 || ^19.3.1"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "catalog:dsh",
@@ -83,6 +83,7 @@
     "@deepseek-ai/dsh-compaction-basic": "catalog:dsh-dev",
     "@deepseek-ai/dsh-llm": "catalog:dsh-dev",
     "@deepseek-ai/dsh-session": "catalog:dsh-dev",
+    "@deepseek-ai/dsh-session-projection": "catalog:dsh-dev",
     "@deepseek-ai/dsh-api-session-controller": "catalog:dsh-dev",
     "@deepseek-ai/dsh-client-ui-conversation": "catalog:dsh-dev",
     "@deepseek-ai/dsh-client-ui-chat": "catalog:dsh-dev",

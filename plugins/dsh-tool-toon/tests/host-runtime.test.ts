@@ -1,4 +1,4 @@
-import * as NativeExecutor from "@deepseek-ai/dsh-tool-executor-native";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { Context } from "@deepseek-ai/cordis";
 import ToolRuntime from "@deepseek-ai/dsh-tools";
 import { expect, it } from "vitest";
@@ -8,7 +8,7 @@ it("formats through the real Host registry and unregisters on disposal", async (
   const ctx = new Context();
   ctx.provide("systemPrompt", { tools: () => () => {} });
   const runtime = await ctx.plugin(ToolRuntime);
-  await ctx.plugin(NativeExecutor);
+  await ctx.plugin(NativeRegistry);
   const fiber = await ctx.plugin(plugin);
   const value = {
     items: Array.from({ length: 50 }, (_, i) => ({

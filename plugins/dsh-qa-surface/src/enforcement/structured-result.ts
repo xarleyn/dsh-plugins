@@ -1,6 +1,9 @@
-import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { Context } from "@deepseek-ai/cordis";
 import { scopeChainOf } from "@deepseek-ai/dsh-scope";
+import {
+  ToolRegistryUnavailableError,
+  type ToolExecution,
+} from "@deepseek-ai/dsh-tools";
 import { qaAgentScope } from "../agent-scope.js";
 
 /**
@@ -12,10 +15,14 @@ import { qaAgentScope } from "../agent-scope.js";
  */
 export function isDelegatedStructuredResult(
   ctx: Context,
-  agent: Agent | undefined,
-  name: string,
+  {
+    agent,
+    definition,
+    name,
+  }: Pick<ToolExecution, "agent" | "definition" | "name">,
 ): boolean {
-  if (name !== "structured_output" || agent === undefined) return false;
+  if (name !== "structured_output" || agent === undefined || !definition)
+    return false;
   const header = agent.session.header;
   if (
     header.origin !== "subagent" ||
@@ -25,15 +32,19 @@ export function isDelegatedStructuredResult(
     return false;
   const scope = qaAgentScope(agent);
   if (scope === undefined) return false;
-  const definition = ctx.tools.get(name, scope);
-  if (definition === undefined || definition === ctx.tools.get(name))
+  try {
+    if (ctx.tools.get(name, scope) !== definition) return false;
+    if (ctx.tools.get(name) === definition) return false;
+    if (
+      scopeChainOf(scope)
+        .slice(1)
+        .some((parent) => ctx.tools.get(name, parent) === definition)
+    )
+      return false;
+  } catch (error) {
+    if (!(error instanceof ToolRegistryUnavailableError)) throw error;
     return false;
-  if (
-    scopeChainOf(scope)
-      .slice(1)
-      .some((parent) => ctx.tools.get(name, parent) === definition)
-  )
-    return false;
+  }
   const output = definition.output?.schema;
   return (
     definition.parameters.type === "object" &&

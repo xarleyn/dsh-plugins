@@ -4,6 +4,7 @@
  * @module client/sections/global
  */
 
+import type { JSX } from "react";
 import type { WebFetchAuthConfig } from "../../types.js";
 import { parsePositiveInt } from "../format.js";
 import { Field, ToggleRow } from "./common.js";

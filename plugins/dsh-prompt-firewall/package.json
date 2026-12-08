@@ -103,7 +103,7 @@
     "@deepseek-ai/dsh-settings": "catalog:dsh",
     "@deepseek-ai/dsh-system-prompt": "catalog:dsh",
     "@deepseek-ai/dsh-typert-protocol": "catalog:dsh",
-    "react": "^18.2.0"
+    "react": "^18.2.0 || ^19.3.1"
   },
   "dependencies": {
     "@yadsh/dsh-plugin-log": "workspace:^",
@@ -117,6 +117,7 @@
     "@deepseek-ai/dsh-client-ui-settings": "catalog:dsh-dev",
     "@deepseek-ai/dsh-client-ui-slots": "catalog:dsh-dev",
     "@deepseek-ai/dsh-settings": "catalog:dsh-dev",
+    "@deepseek-ai/dsh-session-projection": "catalog:dsh-dev",
     "@deepseek-ai/dsh-system-prompt": "catalog:dsh-dev",
     "@deepseek-ai/dsh-typert-generator": "catalog:dsh-dev",
     "@deepseek-ai/dsh-typert-protocol": "catalog:dsh-dev",

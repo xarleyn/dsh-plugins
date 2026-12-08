@@ -59,9 +59,10 @@ import type {} from "@deepseek-ai/dsh-settings";
 import type {} from "@deepseek-ai/cordis-plugin-loader";
 
 import type { Context } from "@deepseek-ai/cordis";
+import { normalizeApiKey } from "@deepseek-ai/dsh-credentials";
 import { launchEnvironmentOf } from "@deepseek-ai/dsh-launch-environment";
 import {
-  assertUsableApiKey,
+  INVALID_CREDENTIAL_CODE,
   LlmError,
   resolveImageAttachmentAccess,
 } from "@deepseek-ai/dsh-llm";
@@ -226,8 +227,18 @@ export function apply(ctx: Context, config: Config): void {
         ? (await credentials.resolve(ref))?.value
         : // Without the seam the environment is the whole credential plane.
           launchEnvironmentOf(ctx).get(ref)?.value;
-    if (hit !== undefined && hit.length > 0)
-      return assertUsableApiKey(hit, "llm-pi-ai", ref);
+    if (hit !== undefined && hit.length > 0) {
+      const checked = normalizeApiKey(hit);
+      if (checked.ok) return checked.value;
+      const defect =
+        checked.reason === "empty"
+          ? `is blank; set ${ref} to the raw key (the web Models page writes it) or export it in the launching environment`
+          : `contains characters no HTTP header can carry; set ${ref} to the raw key alone (the web Models page writes it)`;
+      throw new LlmError(
+        `llm-pi-ai: the API key resolved from ${ref} ${defect}`,
+        INVALID_CREDENTIAL_CODE,
+      );
+    }
     throw new LlmError(
       `llm-pi-ai: no credential for provider route "${provider}"; its profile resolves ${ref}, which is not` +
         ` set — store ${ref} through the credentials service (the web Models page writes it) or export it,` +

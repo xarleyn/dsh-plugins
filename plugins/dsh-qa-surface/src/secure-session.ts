@@ -2,6 +2,10 @@ import { qaDelegatedHeader } from "./shared/session-lineage.js";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import type { Context } from "@deepseek-ai/cordis";
 import { qaAgentScope } from "./agent-scope.js";
+import {
+  visibleToolDefinition,
+  visibleToolDefinitions,
+} from "./tool-registry.js";
 // The `types` subpath keeps the client ISessions Context merge authoritative;
 // the package root merges a conflicting host `sessions` service type.
 import { SessionId } from "@deepseek-ai/dsh-session/types";
@@ -35,6 +39,7 @@ import {
   type QaSessionModelPolicy,
 } from "./access/model-policy.js";
 import { installQaSkillPolicy } from "./enforcement/skill-policy.js";
+import type { QaAgentToolGrants } from "./enforcement/tool-grants.js";
 import { SOURCE_READER_TOOL } from "./search-sources/tool.js";
 import type { SourceTurns } from "./search-sources/turns.js";
 import { installInheritableMask } from "./enforcement/tool-mask.js";
@@ -51,6 +56,9 @@ import {
 
 interface AppliedPolicy {
   readonly effectiveTools: () => ReadonlySet<string>;
+  readonly skillPolicy?: Pick<QaResolvedSessionPolicy, "policy" | "skills"> & {
+    readonly grants: QaAgentToolGrants;
+  };
   readonly fingerprint: string;
   readonly disposeGuard: () => void;
   /** Owns the scoped restriction; disposed to lift the agent's tool mask. */
@@ -265,9 +273,7 @@ export class QaPolicyAdmission {
         this.discovery.get(execution.agent)?.ownsFinder(execution.agent)
       )
         return undefined;
-      if (
-        isDelegatedStructuredResult(this.ctx, execution.agent, execution.name)
-      ) {
+      if (isDelegatedStructuredResult(this.ctx, execution)) {
         return undefined;
       }
       return qaCeilingDenial(ceiling, execution.name);
@@ -739,8 +745,8 @@ export class QaPolicyAdmission {
     // this agent nor declared by the QA catalog is refused below, so nothing
     // may be added to the list without passing it.
     const isMounted = (toolName: string): boolean =>
-      this.ctx.tools.get(toolName, qaAgentScope(agent)) !== undefined ||
-      this.knownDynamicToolNames().includes(toolName);
+      visibleToolDefinition(this.ctx.tools, toolName, qaAgentScope(agent)) !==
+        undefined || this.knownDynamicToolNames().includes(toolName);
     // The provenance reporter is this plugin's own tool, mounted only while the
     // deployment runs the sources fallback. Naming it in a deployment that does
     // not mount it would refuse every chat instead of degrading that fallback,
@@ -907,6 +913,15 @@ export class QaPolicyAdmission {
         }
         this.appliedPolicies.set(agent, {
           effectiveTools: () => grants?.effectiveTools() ?? allowed,
+          ...(capability === undefined || grants === undefined
+            ? {}
+            : {
+                skillPolicy: {
+                  policy: capability.policy,
+                  skills: capability.skills,
+                  grants,
+                },
+              }),
           fingerprint,
           disposeGuard,
           disposeTools,
@@ -1078,22 +1093,29 @@ export class QaPolicyAdmission {
       this.researchToolMasks.has(agent)
     )
       return;
-    let activeNames = "";
+    let activeNames = new Set<string>();
     let disposeMask: (() => void) | undefined;
     const refresh = () => {
-      const deny = agent.ctx.tools
-        .definitions()
-        .map((tool) => tool.name)
-        .filter(backgroundDelegationTool)
-        .sort();
-      const names = deny.join(",");
-      if (names === activeNames) return;
+      // The scoped registry omits names that this mask already hides.
+      // Keep those names denied if a tool is removed and later registered again.
+      const names = new Set(activeNames);
+      for (const tool of visibleToolDefinitions(
+        agent.ctx.tools,
+        qaAgentScope(agent),
+      )) {
+        if (backgroundDelegationTool(tool.name)) names.add(tool.name);
+      }
+      if (names.size === activeNames.size) return;
+      const previousNames = activeNames;
+      const previous = disposeMask;
       // Installing and lifting a restriction also emits tools/change.
       activeNames = names;
-      const previous = disposeMask;
-      disposeMask = deny.length
-        ? agent.ctx.tools.restrict({ deny })
-        : undefined;
+      try {
+        disposeMask = agent.ctx.tools.restrict({ deny: [...names].sort() });
+      } catch (error) {
+        activeNames = previousNames;
+        throw error;
+      }
       previous?.();
     };
     const disposePrompt = agent.ctx.on(
@@ -1124,6 +1146,49 @@ export class QaPolicyAdmission {
 
   toolAllowedForAgent(agent: Agent, name: string): boolean | undefined {
     return this.appliedPolicies.get(agent)?.effectiveTools().has(name);
+  }
+
+  reviewToolAllowed(parent: Agent, name: string): boolean {
+    return this.ceilings.get(String(parent.session.id))?.has(name) === true;
+  }
+
+  installReviewSkills(
+    parent: Agent,
+    reviewer: Agent,
+    tools: readonly string[],
+  ): void {
+    if (!tools.includes("skill")) return;
+    const source = this.appliedPolicies.get(parent)?.skillPolicy;
+    if (source === undefined || !this.reviewToolAllowed(parent, "skill")) {
+      reviewer.ctx.tools.guard(({ name }) =>
+        name === "skill"
+          ? "The source chat has no QA skill policy."
+          : undefined,
+      );
+      return;
+    }
+    const baseTools = tools.filter((name) =>
+      this.reviewToolAllowed(parent, name),
+    );
+    const grants = source.grants.forReviewer(reviewer, baseTools);
+    reviewer.ctx.effect(() => {
+      const dispose = installQaSkillPolicy({
+        agent: reviewer,
+        policy: {
+          ...source.policy,
+          tools: baseTools,
+          grantableTools: [],
+          userSkills: [],
+        },
+        discovered: source.skills,
+        grants,
+        logger: this.logger,
+      });
+      return () => {
+        dispose();
+        grants.dispose();
+      };
+    });
   }
 
   /** Disabling search lifts only its additional restrictions. Never restart an
@@ -1181,8 +1246,8 @@ export class QaPolicyAdmission {
       const resume = previous.some((t) => t.name === FIND_TOOLS);
       if ((hasHistory || previous.length > 0) && !resume) return;
       if (
-        agent.ctx.tools.get(FIND_TOOLS) ||
-        agent.ctx.tools.get(FIND_TOOLS, qaAgentScope(agent))
+        visibleToolDefinition(agent.ctx.tools, FIND_TOOLS) ||
+        visibleToolDefinition(agent.ctx.tools, FIND_TOOLS, qaAgentScope(agent))
       )
         return;
       const state = new QaToolDiscovery(

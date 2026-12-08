@@ -59,10 +59,13 @@ export function registerQaIntegrationRoutes(
   options: QaIntegrationRouteOptions,
 ): () => void {
   const base = options.config.integration.basePath;
+  // Each handler verifies QA's own service bearer. A caller has no Host
+  // browser session, so Host admission must leave that credential to QA.
   const disposers = [
     webServer.register({
       kind: "exact",
       path: `${base}/ask`,
+      auth: "anonymous",
       handler: (request, response) =>
         handleAsk(request, response, options).catch(() =>
           sendRefusal(
@@ -77,6 +80,7 @@ export function registerQaIntegrationRoutes(
     webServer.register({
       kind: "exact",
       path: `${base}/session`,
+      auth: "anonymous",
       handler: (request, response) =>
         handleSession(request, response, options).catch(() =>
           sendRefusal(
@@ -91,6 +95,7 @@ export function registerQaIntegrationRoutes(
     webServer.register({
       kind: "exact",
       path: `${base}/health`,
+      auth: "anonymous",
       handler: (request, response) =>
         handleHealth(request, response, options).catch(() =>
           sendRefusal(

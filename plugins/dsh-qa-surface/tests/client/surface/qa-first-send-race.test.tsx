@@ -262,6 +262,7 @@ describe("first send from a new QA chat", () => {
     await waitFor(() =>
       expect(world.retain).toHaveBeenCalledWith("child-a", {
         source: "qaSurface",
+        facets: { conversation: true },
       }),
     );
     await act(async () => {

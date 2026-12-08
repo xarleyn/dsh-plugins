@@ -2,6 +2,7 @@ import type { Agent } from "@deepseek-ai/dsh-agent";
 import { projectToolSchema, type ToolDefinition } from "@deepseek-ai/dsh-tools";
 import type { PluginLogger } from "@yadsh/dsh-plugin-log";
 import { qaAgentScope } from "../agent-scope.js";
+import { visibleToolDefinitions } from "../tool-registry.js";
 import {
   createFindTools,
   discoveryFamily,
@@ -77,9 +78,9 @@ export class QaToolDiscovery {
         // A provider returning no schemas observes the actual step-selected set,
         // without mutating its ordering, history or executor.
         this.disposers.push(
-          ctx.systemPrompt.tools(({ scope, toolSet }) => {
-            if (scope === agent && toolSet) {
-              const all = ctx.tools.definitions(scope, toolSet);
+          ctx.systemPrompt.tools(({ scope, toolStep }) => {
+            if (scope === agent && toolStep?.agent === agent) {
+              const all = toolStep.declarations;
               const deferred = this.candidates(all);
               this.logger.info("tool-discovery.observe", {
                 schemas: all.length,
@@ -120,9 +121,9 @@ export class QaToolDiscovery {
   /** Only an exact owner-published name whose original global definition the
    * agent can see. A same-name local shadow or a role's unactivated grant is never indexed. */
   private candidates(
-    defs = this.agent.ctx.tools.definitions(qaAgentScope(this.agent)),
+    defs = this.agent.ctx.tools.getAll(qaAgentScope(this.agent)),
   ) {
-    const originals = new Set(this.agent.ctx.tools.definitions());
+    const originals = new Set(visibleToolDefinitions(this.agent.ctx.tools));
     const allowed = this.allowed();
     return defs.filter(
       (d) =>
@@ -156,11 +157,7 @@ export class QaToolDiscovery {
       return read();
     } finally {
       if (!this.disposed && this.hidden.size) {
-        const mounted = new Set(
-          this.agent.ctx.tools.definitions().map((d) => d.name),
-        );
-        const deny = [...this.hidden].filter((n) => mounted.has(n));
-        if (deny.length) this.mask = this.agent.ctx.tools.restrict({ deny });
+        this.mask = this.agent.ctx.tools.restrict({ deny: [...this.hidden] });
       }
     }
   }

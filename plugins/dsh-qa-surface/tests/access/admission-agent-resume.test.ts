@@ -45,6 +45,7 @@ function world(
   };
   const restricted: string[][] = [];
   const hidden: string[][] = [];
+  const activeMasks = new Set<string[]>();
   const guards: Array<(execution: ToolExecution) => string | undefined> = [];
   const toolNames = ["domain_expert", "subagent", "wait_agent", "job_output"];
   let onToolsChange: (() => void) | undefined;
@@ -80,11 +81,23 @@ function world(
       },
       tools: {
         guard: () => () => undefined,
-        definitions: () => toolNames.map((name) => ({ name })),
+        getAll: () =>
+          toolNames
+            .filter(
+              (name) => ![...activeMasks].some((mask) => mask.includes(name)),
+            )
+            .map((name) => ({ name })),
         restrict: (request: { allow?: string[]; deny?: string[] }) => {
           if (request.allow) restricted.push([...request.allow]);
-          if (request.deny) hidden.push([...request.deny]);
-          return () => undefined;
+          if (!request.deny) return () => undefined;
+          const mask = [...request.deny];
+          hidden.push(mask);
+          activeMasks.add(mask);
+          onToolsChange?.();
+          return () => {
+            activeMasks.delete(mask);
+            onToolsChange?.();
+          };
         },
       },
       systemPrompt: { section: () => () => undefined },

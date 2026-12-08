@@ -1,4 +1,5 @@
-import * as NativeExecutor from "@deepseek-ai/dsh-tool-executor-native";
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { Context } from "@deepseek-ai/cordis";
 import { agentEvents } from "@deepseek-ai/dsh-agent";
 import type { Agent, PreStepDecision } from "@deepseek-ai/dsh-agent";
@@ -79,9 +80,10 @@ async function setup(options: {
   readonly harnessGesture?: readonly string[];
 }) {
   const ctx = new Context();
+  await ctx.plugin(SessionProjections);
   await ctx.plugin(SystemPrompt, {});
   await ctx.plugin(ToolRuntime);
-  await ctx.plugin(NativeExecutor);
+  await ctx.plugin(NativeRegistry);
   await ctx.plugin(SkillRegistry);
   ctx.tools.register(globalTool("read"));
   ctx.tools.register(

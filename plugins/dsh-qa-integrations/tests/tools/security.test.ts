@@ -197,7 +197,10 @@ const MINIMAL_ARGS: Readonly<Record<string, Record<string, unknown>>> = {
   },
 };
 
-function buildTools(options: { readonly owned: boolean }) {
+function buildTools(options: {
+  readonly owned: boolean;
+  readonly reviewerSessionId?: string;
+}) {
   const operations: string[] = [];
   const broker = {
     call: async (
@@ -219,6 +222,8 @@ function buildTools(options: { readonly owned: boolean }) {
     broker: broker as never,
     principalForSession: (sessionId) =>
       options.owned && sessionId === "owned" ? { userId: "alice" } : undefined,
+    reviewerSourceForTool: (sessionId) =>
+      sessionId === options.reviewerSessionId ? "owned" : undefined,
   }) as readonly ToolDefinition[];
   return { operations, tools };
 }
@@ -257,6 +262,28 @@ function context(sessionId: string): ToolRunContext {
 }
 
 describe("model-visible integration tools", () => {
+  it("routes verified Reviewer reads through the source session only for Jira and Confluence", async () => {
+    const reviewer = context("reviewer");
+    const { operations, tools } = buildTools({
+      owned: true,
+      reviewerSessionId: "reviewer",
+    });
+    for (const name of ["jira_get_issue", "confluence_get_page"]) {
+      const tool = tools.find((entry) => entry.name === name)!;
+      await tool.execute(MINIMAL_ARGS[name]!, reviewer);
+      await expect(
+        tool.execute(MINIMAL_ARGS[name]!, context("unbound-child")),
+      ).rejects.toThrow("Session is not bound to a QA user");
+    }
+    const unrelated = tools.find(
+      (entry) => entry.name === "gitlab_connection_get",
+    )!;
+    await expect(unrelated.execute({}, reviewer)).rejects.toThrow(
+      "Session is not bound to a QA user",
+    );
+    expect(operations).toEqual(["alice:issues.get", "alice:pages.get"]);
+  });
+
   it("contains no principal or secret selector fields", () => {
     const { tools } = buildTools({ owned: true });
     const schema = JSON.stringify(tools);

@@ -410,10 +410,12 @@ describe("admin console expert memory", () => {
   it("says there is nothing to maintain when the stand has no experts", async () => {
     const { api } = rig([], []);
     renderConsole(api, "/qa/admin/memory");
-    expect(
-      (await screen.findByTestId("qa-admin-empty", {}, MOUNT_TIMEOUT))
-        .textContent,
-    ).toContain("На этом стенде нет экспертов с памятью");
+    const empty = await screen.findByText(
+      "На этом стенде нет экспертов с памятью",
+      { exact: false },
+      MOUNT_TIMEOUT,
+    );
+    expect(empty.dataset.testid).toBe("qa-admin-empty");
   });
 
   it("answers a memory-unavailable refusal with the console's own copy", async () => {

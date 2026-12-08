@@ -2,6 +2,22 @@ import type { QaChangelogEntry } from "./QaChangelog.js";
 
 export const QA_CHANGELOG_RECENT: readonly QaChangelogEntry[] = [
   {
+    version: "0.23.7",
+    days: [
+      {
+        date: "2026-12-08",
+        sections: [
+          {
+            title: "Harness 0.2.3-alpha.3",
+            items: [
+              "QA Surface собран под DeepSeek Harness 0.2.3-alpha.3 и React 19: вход, история сообщений и опрос форм снова работают на новом Harness. Настройки очереди и аналитика сессии сохранены.",
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: "0.23.6",
     days: [
       {

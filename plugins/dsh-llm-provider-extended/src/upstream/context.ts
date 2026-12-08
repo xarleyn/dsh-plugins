@@ -321,7 +321,7 @@ export interface PiImageRequestContext {
 export interface PiImageRequestBudget {
   /** Total-pixel budget; larger sources are downscaled proportionally. */
   maxPixels: number;
-  /** Encoded-byte target for one request image. */
+  /** Maximum encoded bytes for one request image. */
   maxBytes: number;
 }
 
@@ -332,7 +332,8 @@ function requestImageTarget(
 ): ImageRequestTarget {
   return {
     ...requestImageDimensions(ref.width, ref.height, budget.maxPixels),
-    maxBytes: budget.maxBytes,
+    maxImageBytes: budget.maxBytes,
+    imageTargetBytes: budget.maxBytes,
   };
 }
 

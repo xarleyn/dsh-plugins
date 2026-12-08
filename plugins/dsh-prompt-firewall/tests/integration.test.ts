@@ -1,3 +1,4 @@
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
 import { Context } from "@deepseek-ai/cordis";
 import SystemPrompt from "@deepseek-ai/dsh-system-prompt";
 import { remoteMethods } from "@deepseek-ai/dsh-typert-protocol";
@@ -8,6 +9,7 @@ describe("DSH system-prompt integration", () => {
   it("applies preview changes to existing history and an assembly still in progress", async () => {
     const ctx = new Context();
     try {
+      await ctx.plugin(SessionProjections);
       await ctx.plugin(SystemPrompt);
       let audit = { includePreview: true, previewChars: 15 };
       const fiber = await ctx.plugin((host) => {
@@ -63,6 +65,7 @@ describe("DSH system-prompt integration", () => {
 
   it("filters sections added by contributors while preserving core and tool guidance", async () => {
     const ctx = new Context();
+    await ctx.plugin(SessionProjections);
     await ctx.plugin(SystemPrompt);
     await ctx.plugin(PromptFirewall, {
       blockedSections: ["plugin:announcement"],
@@ -115,12 +118,14 @@ describe("DSH system-prompt integration", () => {
 
   it("post-processes sections added by later waterfall listeners", async () => {
     const ctx = new Context();
+    await ctx.plugin(SessionProjections);
     await ctx.plugin(SystemPrompt);
     await ctx.plugin(PromptFirewall, { blockedPrefixes: ["plugin:late:"] });
     ctx.on("system-prompt/assemble", async (assembly, _context, next) => {
       const result = await next();
       result.sections.push({
         name: "plugin:late:announcement",
+        order: 0,
         text: "late noise",
       });
       return result;
@@ -134,6 +139,7 @@ describe("DSH system-prompt integration", () => {
 
   it("keeps upstream complete-prompt replacement semantics intact", async () => {
     const ctx = new Context();
+    await ctx.plugin(SessionProjections);
     await ctx.plugin(SystemPrompt);
     await ctx.plugin(PromptFirewall, { blockedPrefixes: ["plugin:"] });
     ctx.systemPrompt.section({
@@ -150,12 +156,13 @@ describe("DSH system-prompt integration", () => {
 
     const result = await ctx.systemPrompt.assemble();
     expect(result.sections).toEqual([
-      { name: "complete", text: "Exact prompt." },
+      { name: "complete", order: 10, text: "Exact prompt.", complete: true },
     ]);
   });
 
   it("removes all known noisy plugins with the clean preset", async () => {
     const ctx = new Context();
+    await ctx.plugin(SessionProjections);
     await ctx.plugin(SystemPrompt);
     await ctx.plugin(PromptFirewall, { preset: "clean" });
     for (const name of [
@@ -183,6 +190,7 @@ describe("DSH system-prompt integration", () => {
 
   it("lets audit-only and strict presets supply their mode defaults", async () => {
     const auditContext = new Context();
+    await auditContext.plugin(SessionProjections);
     await auditContext.plugin(SystemPrompt);
     await auditContext.plugin(PromptFirewall, {
       preset: "audit-only",
@@ -200,6 +208,7 @@ describe("DSH system-prompt integration", () => {
     ).toContain("plugin:visible");
 
     const strictContext = new Context();
+    await strictContext.plugin(SessionProjections);
     await strictContext.plugin(SystemPrompt);
     await strictContext.plugin(PromptFirewall, { preset: "strict" });
     strictContext.systemPrompt.section({

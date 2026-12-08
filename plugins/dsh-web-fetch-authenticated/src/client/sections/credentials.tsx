@@ -3,6 +3,7 @@
  * @module client/sections/credentials
  */
 
+import type { JSX } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Field, Pill, type CardFace } from "./common.js";
 

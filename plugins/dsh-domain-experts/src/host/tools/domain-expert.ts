@@ -44,21 +44,11 @@ const FINDING_SCHEMA = {
  * whether it is allowed. Keeping one entry point means the policy cannot be
  * bypassed by reaching for a second tool name.
  */
-export function createDomainExpertTool(
-  dependencies: ToolDependencies,
-  foregroundOnly = false,
-) {
+export function createDomainExpertTool(dependencies: ToolDependencies) {
   return defineTool({
     name: "domain_expert",
     description:
-      "Ask the expert for one domain to investigate, answer or review something inside its own domain. Pass the domain id from domain_experts_list, state the task, and include any context the expert cannot discover itself. Submit independent calls on the current model together in the same tool batch. If a call needs another call's result, submit it in a later step with that result. The expert runs on your current model by default. A different model requires user approval before the expert receives data." +
-      (foregroundOnly
-        ? " Each call returns its result in the current turn."
-        : ""),
-    isConcurrencySafe: (args) =>
-      args.provider === undefined &&
-      args.model === undefined &&
-      args.use_domain_model !== true,
+      "Ask the expert for one domain to investigate, answer or review something inside its own domain. Pass the domain id from domain_experts_list, state the task, and include any context the expert cannot discover itself. The expert runs on your current model by default. Request a different model only when needed. The user must approve that launch before the expert receives any data. If the user declines, continue on the current model. When you are an expert and the work belongs to another domain, call this same tool for that domain.",
     parameters: {
       domain: {
         type: "string",
@@ -85,15 +75,11 @@ export function createDomainExpertTool(
         enum: [...EXPERT_MODE_VALUES],
         description: "investigate (default), answer or review.",
       },
-      ...(!foregroundOnly
-        ? {
-            background: {
-              type: "boolean" as const,
-              description:
-                "Start a durable background child and return its session id. Any required approval happens before the child starts.",
-            },
-          }
-        : {}),
+      background: {
+        type: "boolean",
+        description:
+          "Start a durable background child and return its session id. Any required approval happens before the child starts.",
+      },
       provider: {
         type: "string",
         description: "Exact provider ID for a model change. Requires model.",
@@ -126,9 +112,8 @@ export function createDomainExpertTool(
           status: {
             type: "string",
             required: true,
-            description: foregroundOnly
-              ? "completed, aborted, error, max-tokens or refusal."
-              : "completed, aborted, error, max-tokens, refusal or delegated.",
+            description:
+              "completed, aborted, error, max-tokens, refusal or delegated.",
           },
           summary: {
             type: "string",
@@ -226,15 +211,6 @@ export function createDomainExpertTool(
       let callerDomain: string | null = null;
 
       try {
-        if (
-          args.background === true &&
-          (foregroundOnly || agent.session.header.agentPreset === "qa-research")
-        ) {
-          throw new DomainExpertsError(
-            "DELEGATION_DENIED",
-            "This QA Research call must return its result in the current turn. Omit background.",
-          );
-        }
         const definition = await dependencies.requireDefinition(args.domain);
         callerDomain = await dependencies.callerDomain(agent, exec.signal);
         if (callerDomain !== null) {

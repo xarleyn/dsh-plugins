@@ -26,6 +26,7 @@ describe("QA session controller", () => {
     expect(world.create).not.toHaveBeenCalled();
     expect(world.retain).toHaveBeenCalledWith("saved", {
       source: "qaSurface",
+      facets: { conversation: true },
     });
     controller.dispose();
   });

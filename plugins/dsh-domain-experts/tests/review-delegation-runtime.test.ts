@@ -7,10 +7,7 @@ import { call, harnessOf } from "./tools.helpers.js";
 import { ToolCallId } from "@deepseek-ai/dsh-llm";
 import { createScope, type Scope } from "@deepseek-ai/dsh-scope";
 import ToolsService from "@deepseek-ai/dsh-tools";
-import {
-  executeToolBatch,
-  ToolExecutionPipeline,
-} from "@deepseek-ai/dsh-tools/pipeline";
+import { NativeToolRegistry } from "@deepseek-ai/dsh-tools/pipeline";
 import {
   installForegroundReview,
   installReviewToolPolicy,
@@ -43,6 +40,7 @@ async function harness(
     },
   });
   new ToolsService(ctx);
+  ctx.tools.setRoot(new NativeToolRegistry());
   const terminal = deferred<Terminal>();
   const dispose = vi.fn(async () => {
     if (options.cancelOnDispose)
@@ -127,20 +125,17 @@ async function harness(
     names = ["verify_source"],
     parallel = 1,
   ) =>
-    executeToolBatch(
-      {
-        calls: names.map((name, i) => ({
-          type: "tool-call" as const,
-          id: ToolCallId(`call-${i}`),
-          name,
-          arguments: "{}",
-        })),
-        signal,
-        agent,
-      },
-      new ToolExecutionPipeline(ctx),
-      () => parallel,
-    );
+    ctx.tools.execute({
+      calls: names.map((name, i) => ({
+        type: "tool-call" as const,
+        id: ToolCallId(`call-${i}`),
+        name,
+        arguments: "{}",
+      })),
+      signal,
+      agent,
+      maxParallelToolCalls: parallel,
+    });
   return {
     ctx,
     scope,
@@ -156,86 +151,6 @@ async function harness(
 }
 
 describe("foreground reviewer delegation through the real Host pipeline", () => {
-  it.each([false, true])(
-    "overlaps independent foreground experts and settles the batch on cancellation (%s)",
-    async (cancel) => {
-      const h = await harness();
-      const { dependencies } = harnessOf();
-      const started: string[] = [];
-      const finish = deferred<void>();
-      const controller = new AbortController();
-      const stopped: string[] = [];
-      h.ctx.tools.register(
-        createDomainExpertTool({
-          ...dependencies,
-          async run(input) {
-            const task = input.request.task;
-            started.push(task);
-            if (task !== "dependent") {
-              const abort = deferred<void>();
-              const stop = () => {
-                stopped.push(task);
-                abort.resolve();
-              };
-              input.signal.addEventListener("abort", stop, { once: true });
-              try {
-                await Promise.race([finish.promise, abort.promise]);
-                input.signal.throwIfAborted();
-              } finally {
-                input.signal.removeEventListener("abort", stop);
-              }
-            }
-            return dependencies.run(input);
-          },
-        }),
-      );
-      const run = (tasks: readonly string[]) =>
-        executeToolBatch(
-          {
-            calls: tasks.map((task, index) => ({
-              type: "tool-call" as const,
-              id: ToolCallId(`expert-${index}`),
-              name: "domain_expert",
-              arguments: JSON.stringify({
-                domain: index % 2 ? "inventory" : "payments",
-                task,
-              }),
-            })),
-            signal: controller.signal,
-            agent: h.primary,
-          },
-          new ToolExecutionPipeline(h.ctx),
-          () => 2,
-        );
-      try {
-        const batch = run(
-          cancel ? ["first", "second", "queued"] : ["first", "second"],
-        );
-        const dependent = cancel
-          ? undefined
-          : batch.then(() => run(["dependent"]));
-        await vi.waitFor(() => expect(started).toEqual(["first", "second"]));
-        if (cancel) {
-          controller.abort();
-          expect(
-            (await batch).results.every(({ result }) => result.isError),
-          ).toBe(true);
-          expect(stopped).toEqual(["first", "second"]);
-          expect(started).toEqual(["first", "second"]);
-        } else {
-          finish.resolve();
-          expect(
-            (await batch).results.every(({ result }) => !result.isError),
-          ).toBe(true);
-          await dependent;
-          expect(started).toEqual(["first", "second", "dependent"]);
-        }
-      } finally {
-        controller.abort();
-        await h.scope.dispose();
-      }
-    },
-  );
   it("denies unlisted local and late tools before their bodies run", async () => {
     const h = await harness();
     const mutator = vi.fn(async () => "updated");

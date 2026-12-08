@@ -71,13 +71,7 @@ export function ScopeProviderForms({
             "This provider supplies no editable form. Saved configuration is preserved.";
         else if (document?.ok === false) readOnly = document.reason;
         return (
-          <fieldset
-            className="dx-provider-form"
-            key={id}
-            data-testid="domain-experts-editor-scope-provider"
-            data-dsh-row-key={id}
-            disabled={disabled}
-          >
+          <fieldset className="dx-provider-form" key={id} disabled={disabled}>
             <legend>{provider?.title ?? id}</legend>
             {form == null || document?.ok !== true ? (
               <p className="dx-hint">{readOnly}</p>
@@ -143,18 +137,13 @@ function ProviderField({
   };
   const options = field.kind === "boolean" ? BOOLEAN_OPTIONS : field.options;
   return (
-    <div
-      className="dx-field"
-      data-testid="domain-experts-editor-scope-provider-field"
-      data-dsh-row-key={field.key}
-    >
+    <div className="dx-field">
       <label className="dx-label" htmlFor={id}>
         {field.label}
       </label>
       {options.length > 0 ? (
         <select
           className="dx-select"
-          data-testid="domain-experts-editor-scope-provider-input"
           {...controls}
           onChange={(event) => {
             onChange(event.target.value);
@@ -172,7 +161,6 @@ function ProviderField({
       ) : (
         <input
           className="dx-input"
-          data-testid="domain-experts-editor-scope-provider-input"
           {...controls}
           inputMode={field.kind === "integer" ? "numeric" : "text"}
           onChange={(event) => {

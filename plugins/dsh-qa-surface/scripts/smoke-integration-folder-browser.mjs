@@ -7,6 +7,7 @@ import { freePort, rpc, stopProcess, waitFor } from "./smoke-helpers.mjs";
 import { runReasoningEffortPass } from "./smoke-reasoning-effort.mjs";
 import { runRoleQueueSlotsPass } from "./smoke-role-queue-slots-browser.mjs";
 import { runMaintenancePass } from "./smoke-maintenance-browser.mjs";
+import { runRoleQueueSlotsPass } from "./smoke-role-queue-slots-browser.mjs";
 import {
   runReviewDockPass,
   startReviewProvider,
@@ -37,6 +38,7 @@ export async function runIntegrationFolderBrowserPass(options) {
     reviewDockOnly = false,
     roleQueueSlotsOnly = false,
     maintenanceOnly = false,
+    roleQueueSlotsOnly = false,
   } = options;
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -223,6 +225,10 @@ ${
     }
     if (maintenanceOnly) {
       await runMaintenancePass({ origin, cookie, launch, session });
+      return;
+    }
+    if (roleQueueSlotsOnly) {
+      await runRoleQueueSlotsPass({ origin, cookie, launch, session });
       return;
     }
     if (sourceWorkspace) await grantLayoutSearchSource(origin, cookie, session);
@@ -453,15 +459,26 @@ ${
       sessionId: formSession,
       formId: formFixture.id,
     });
-    if (layoutProvider)
-      await runChatLayoutPass(page, {
-        origin,
-        cookie,
-        token: session.token,
-        sessionId: formSession,
-        ownerName: session.user.displayName,
-        withSearchSource: Boolean(sourceWorkspace),
-      });
+    if (layoutProvider) {
+      try {
+        await runChatLayoutPass(page, {
+          origin,
+          cookie,
+          token: session.token,
+          sessionId: formSession,
+          ownerName: session.user.displayName,
+          withSearchSource: Boolean(sourceWorkspace),
+        });
+      } catch (error) {
+        if (archive)
+          console.error("Synthetic layout provider state:", {
+            requestedSource: archive.requested,
+            deliveredSource: archive.delivered,
+            operations: archive.operations.length,
+          });
+        throw error;
+      }
+    }
     if (archive) {
       assert.equal(
         archive.delivered,

@@ -140,15 +140,12 @@ export function CatalogTransfer({
 
   return (
     <details className="dx-transfer" data-testid="domain-experts-transfer">
-      <summary data-testid="domain-experts-transfer-summary">
-        Import or export catalog
-      </summary>
+      <summary>Import or export catalog</summary>
       <div className="dx-transfer-body">
         <div className="dx-actions">
           <button
             type="button"
             className="dx-button"
-            data-testid="domain-experts-transfer-export"
             disabled={busy}
             onClick={() => {
               void perform(exportFile);
@@ -161,7 +158,6 @@ export function CatalogTransfer({
             <input
               className="dx-input"
               type="file"
-              data-testid="domain-experts-transfer-import-file"
               accept=".json,application/json"
               disabled={busy}
               onChange={(event) => {
@@ -175,7 +171,6 @@ export function CatalogTransfer({
             <select
               id={modeId}
               className="dx-select"
-              data-testid="domain-experts-transfer-import-mode"
               value={mode}
               disabled={busy}
               onChange={(event) => {
@@ -193,7 +188,6 @@ export function CatalogTransfer({
           <button
             type="button"
             className="dx-button"
-            data-testid="domain-experts-transfer-preview"
             disabled={busy || source === null}
             onClick={() => {
               void perform(previewFile);
@@ -224,7 +218,6 @@ export function CatalogTransfer({
                 <button
                   type="button"
                   className="dx-button dx-button--primary"
-                  data-testid="domain-experts-transfer-apply"
                   disabled={busy}
                   onClick={() => {
                     void perform(applyFile);

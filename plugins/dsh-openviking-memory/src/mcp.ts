@@ -49,7 +49,7 @@ export function buildMcpConfig(config: ResolvedConfig): mcpClient.Config {
   if (config.account) env.OPENVIKING_ACCOUNT = config.account;
   if (config.user) env.OPENVIKING_USER = config.user;
   if (config.peerId) env.OPENVIKING_PEER_ID = config.peerId;
-  return {
+  return mcpClient.Config({
     transport: "stdio",
     serverName: MCP_SERVER_NAME,
     command: process.execPath,
@@ -60,7 +60,7 @@ export function buildMcpConfig(config: ResolvedConfig): mcpClient.Config {
     expandTemplates: false,
     toolCallTimeoutMs: config.mcpToolCallTimeoutMs,
     failOnStartupError: false,
-  };
+  });
 }
 
 /**

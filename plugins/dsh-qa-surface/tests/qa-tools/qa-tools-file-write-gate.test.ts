@@ -1,4 +1,5 @@
-import * as NativeExecutor from "@deepseek-ai/dsh-tool-executor-native";
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import {
   mkdtemp,
   readFile,
@@ -36,9 +37,10 @@ describe("file write policy through the native tool pipeline", () => {
   beforeEach(async () => {
     directory = await mkdtemp(path.join(tmpdir(), "qa-write-policy-"));
     ctx = new Context();
+    await ctx.plugin(SessionProjections);
     await ctx.plugin(SystemPrompt, {});
     await ctx.plugin(ToolRuntime);
-    await ctx.plugin(NativeExecutor);
+    await ctx.plugin(NativeRegistry);
     ownership = new QaSessionOwnership((id) => id === "root");
     policy = resolveFileWritePolicy({
       message: "Use spreadsheet tools; no script runtime is available.",

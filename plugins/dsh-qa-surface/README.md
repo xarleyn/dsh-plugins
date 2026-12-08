@@ -1513,7 +1513,7 @@ deadlines. If the guard interrupts the turn, the transcript states the reason
 and keeps results already recorded.
 
 Run the packed integration check with
-`DSH_QA_SMOKE_VERSION=0.2.2-rc.3 pnpm --filter @yadsh/dsh-qa-surface run smoke:packed --subagent-models`.
+`DSH_QA_SMOKE_VERSION=0.2.3-alpha.3 pnpm --filter @yadsh/dsh-qa-surface run smoke:packed --subagent-models`.
 It uses a disposable Host and a scripted local LLM endpoint to verify model
 discovery for an ordinary account, denial of an unassigned model, a native child
 request on the selected route and preservation of the parent's model.

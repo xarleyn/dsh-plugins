@@ -37,6 +37,11 @@ export async function runSubagentFormsBrowserPass({
   const errors = [];
   const evidence = process.env.DSH_QA_FORM_EVIDENCE_DIR;
   try {
+    const guide = page.getByTestId("qa-guide-dialog");
+    await page.addLocatorHandler(guide, async () => {
+      await guide.getByTestId("qa-guide-acknowledge").check();
+      await guide.getByTestId("qa-guide-action").click();
+    });
     await context.addInitScript(
       ({ token, sessionId, notice }) => {
         const prefix = "dsh-qa-surface.session:v1:/qa:";

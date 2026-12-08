@@ -105,6 +105,7 @@ describe("QA session controller", () => {
     expect(world.create).toHaveBeenCalledTimes(2);
     expect(world.retain).toHaveBeenCalledWith("created-2", {
       source: "qaSurface",
+      facets: { conversation: true },
     });
     expect(world.faces.get("created-2")?.prompt).toHaveBeenCalledWith(
       [{ type: "text", text: "hello" }],

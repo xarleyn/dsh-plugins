@@ -295,6 +295,8 @@ function renderView(
     t: (key: string) => key,
     useDocImpactCard: <S>(select: (s: CardSnapshot) => S) => select(snapshot),
     view: view,
+    useDocumentPortal: vi.fn<EntryProps["useDocumentPortal"]>(),
+    useDocumentViewport: vi.fn<EntryProps["useDocumentViewport"]>(),
     // What the page really spreads over the face: its own snapshot of this
     // namespace and its own write path. The card takes nothing from either; the
     // bundle test is where a card that started reading it would go red.

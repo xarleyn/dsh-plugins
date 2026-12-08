@@ -88,8 +88,8 @@ export interface PresetRosterFace {
   resolve(id?: string): Promise<PresetEntry>;
   /** The preset's declared composition, rendered from its own declarations. */
   readDocument(agentPreset: string): Promise<PresetComposition>;
-  /** Id of the preset a session naming none composes, read live. */
-  readonly defaultId: string;
+  /** Id of the preset a session naming none composes, if the host has one. */
+  readonly defaultId: string | undefined;
 }
 
 /** The slice of the host's `systemPrompt` service this editor uses. */

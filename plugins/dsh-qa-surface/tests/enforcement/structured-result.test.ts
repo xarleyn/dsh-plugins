@@ -1,4 +1,5 @@
-import * as NativeExecutor from "@deepseek-ai/dsh-tool-executor-native";
+import SessionProjections from "@deepseek-ai/dsh-session-projection";
+import * as NativeRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
 import { createScope } from "@deepseek-ai/dsh-scope";
@@ -28,9 +29,10 @@ function captureTool(execute: ToolDefinition["execute"]): ToolDefinition {
 
 async function setup() {
   const ctx = new Context();
+  await ctx.plugin(SessionProjections);
   await ctx.plugin(SystemPrompt, {});
   await ctx.plugin(ToolRuntime);
-  await ctx.plugin(NativeExecutor);
+  await ctx.plugin(NativeRegistry);
   const root = { session: { header: {} } } as unknown as Agent;
   const child = {
     session: {
@@ -52,7 +54,7 @@ async function setup() {
     ),
   );
   ctx.tools.guard((execution) =>
-    isDelegatedStructuredResult(ctx, execution.agent, execution.name)
+    isDelegatedStructuredResult(ctx, execution)
       ? undefined
       : qaCeilingDenial(new Set(), execution.name),
   );

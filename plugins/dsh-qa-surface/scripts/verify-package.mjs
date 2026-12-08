@@ -110,7 +110,8 @@ assert.equal(
 );
 assert.equal(manifest.exports["./typert"].default, "./lib/typert.host.js");
 assert.equal(manifest.dsh.client.platform, "web");
-assert.equal(manifest.peerDependencies["react-dom"], "^18.2.0");
+assert.equal(manifest.peerDependencies.react, "^19.3.1");
+assert.equal(manifest.peerDependencies["react-dom"], "^19.3.1");
 assert(
   manifest.dsh.client.inject.includes("@deepseek-ai/dsh-client-ui-layout"),
 );

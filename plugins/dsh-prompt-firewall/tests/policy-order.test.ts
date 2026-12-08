@@ -20,10 +20,16 @@ import type {
 // fail-open on any internal error).
 
 function assembly(
-  sections: Array<{ name: string; text: string; complete?: boolean }>,
+  sections: Array<{
+    name: string;
+    order: number;
+    text: string;
+    complete?: boolean;
+  }>,
 ): PromptAssembly {
   return {
     sections,
+    systemUpdates: () => [],
     contexts: [{ name: "runtime", text: "context" }],
     tools: [],
     variables: { cwd: "/workspace" },
@@ -32,7 +38,7 @@ function assembly(
 
 function decide(name: string, config: PromptFirewallConfig): FirewallDecision {
   return evaluateSection(
-    { name, text: "content" },
+    { name, order: 0, text: "content" },
     compileRules(resolveConfig(config)),
   );
 }
@@ -259,7 +265,7 @@ describe("rule ladder order", () => {
   it.each(RULE_MATRIX)(
     "applyFirewall filters identically for $title",
     ({ name, config, expected }) => {
-      const original = assembly([{ name, text: "content" }]);
+      const original = assembly([{ name, order: 0, text: "content" }]);
       const store = new AuditStore(10, false);
       const result = applyFirewall(original, {
         config: resolveConfig(config),
@@ -281,9 +287,13 @@ describe("rule ladder order", () => {
   );
 
   it("drops only the entry whose block prefix outranks its allow pattern", () => {
-    const protectedEntry = { name: COLLIDING, text: "protected" };
-    const noisyEntry = { name: "plugin:demo:noisy", text: "advertisement" };
-    const coreEntry = { name: "tool:run_code", text: "critical" };
+    const protectedEntry = { name: COLLIDING, order: 0, text: "protected" };
+    const noisyEntry = {
+      name: "plugin:demo:noisy",
+      order: 0,
+      text: "advertisement",
+    };
+    const coreEntry = { name: "tool:run_code", order: 0, text: "critical" };
     const original = assembly([protectedEntry, noisyEntry, coreEntry]);
     const store = new AuditStore(10, false);
 
@@ -311,7 +321,9 @@ describe("rule ladder order", () => {
 
 describe("applyFirewall policy order", () => {
   it("audit mode keeps every blocked section and still records audit and metrics", () => {
-    const original = assembly([{ name: "plugin:noisy", text: "12345678" }]);
+    const original = assembly([
+      { name: "plugin:noisy", order: 0, text: "12345678" },
+    ]);
     const store = new AuditStore(10, false);
     const metrics = new FirewallMetrics();
 
@@ -342,7 +354,9 @@ describe("applyFirewall policy order", () => {
 
   it("keeps blocked sections for the disabled switch and for off mode alike", () => {
     for (const config of [{ enabled: false }, { mode: "off" }] as const) {
-      const original = assembly([{ name: "plugin:noisy", text: "blocked" }]);
+      const original = assembly([
+        { name: "plugin:noisy", order: 0, text: "blocked" },
+      ]);
       const store = new AuditStore(10, false);
       const result = applyFirewall(original, {
         config: resolveConfig({ ...config, blockedSections: ["plugin:noisy"] }),
@@ -362,8 +376,8 @@ describe("applyFirewall policy order", () => {
 
   it("short-circuits the evaluator on a complete marker instead of running it", () => {
     const original = assembly([
-      { name: "complete", text: "exact prompt", complete: true },
-      { name: "plugin:noisy", text: "blocked" },
+      { name: "complete", order: 0, text: "exact prompt", complete: true },
+      { name: "plugin:noisy", order: 0, text: "blocked" },
     ]);
     const evaluate = vi.fn(() => {
       throw new Error("the evaluator must not be consulted");
@@ -394,8 +408,8 @@ describe("applyFirewall policy order", () => {
 
   it("complete bypass outranks audit mode in the recorded rows of one entry", () => {
     const original = assembly([
-      { name: "complete", text: "exact prompt", complete: true },
-      { name: "plugin:noisy", text: "blocked" },
+      { name: "complete", order: 0, text: "exact prompt", complete: true },
+      { name: "plugin:noisy", order: 0, text: "blocked" },
     ]);
     const store = new AuditStore(10, false);
 
@@ -432,8 +446,8 @@ describe("applyFirewall policy order", () => {
 
   it("complete bypass outranks the disabled switch in the recorded rows", () => {
     const original = assembly([
-      { name: "complete", text: "exact prompt", complete: true },
-      { name: "plugin:noisy", text: "blocked" },
+      { name: "complete", order: 0, text: "exact prompt", complete: true },
+      { name: "plugin:noisy", order: 0, text: "blocked" },
     ]);
     const store = new AuditStore(10, false);
 
@@ -452,7 +466,9 @@ describe("applyFirewall policy order", () => {
   });
 
   it("records audit and metrics before the guard that skips filtering", () => {
-    const original = assembly([{ name: "plugin:noisy", text: "blocked" }]);
+    const original = assembly([
+      { name: "plugin:noisy", order: 0, text: "blocked" },
+    ]);
     const store = new AuditStore(10, false);
     const metrics = new FirewallMetrics();
 
@@ -471,7 +487,9 @@ describe("applyFirewall policy order", () => {
   });
 
   it("counts metrics while audit recording is disabled, and filters anyway", () => {
-    const original = assembly([{ name: "plugin:noisy", text: "blocked" }]);
+    const original = assembly([
+      { name: "plugin:noisy", order: 0, text: "blocked" },
+    ]);
     const store = new AuditStore(10, false);
     const metrics = new FirewallMetrics();
 
@@ -498,7 +516,9 @@ describe("applyFirewall policy order", () => {
         throw new Error("audit store unavailable");
       }
     }
-    const original = assembly([{ name: "plugin:noisy", text: "blocked" }]);
+    const original = assembly([
+      { name: "plugin:noisy", order: 0, text: "blocked" },
+    ]);
     const metrics = new FirewallMetrics();
     const error = vi.fn();
 
@@ -517,7 +537,7 @@ describe("applyFirewall policy order", () => {
   });
 
   it("returns the untouched original assembly on an internal evaluator error", () => {
-    const sections = [{ name: "plugin:noisy", text: "blocked" }];
+    const sections = [{ name: "plugin:noisy", order: 0, text: "blocked" }];
     const original = assembly(sections);
     const store = new AuditStore(10, false);
     const metrics = new FirewallMetrics();
@@ -540,7 +560,7 @@ describe("applyFirewall policy order", () => {
 
   it("fails open on a malformed assembly before any rule is evaluated", () => {
     const original = {
-      sections: [{ name: "", text: "no name" }],
+      sections: [{ name: "", order: 0, text: "no name" }],
     } as unknown as PromptAssembly;
     const store = new AuditStore(10, false);
     const error = vi.fn();

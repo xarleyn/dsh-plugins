@@ -317,13 +317,13 @@ describe("QA palette in the surface", () => {
     ).toBe("true");
   });
 
-  it("follows the OS while the choice is system", () => {
+  it("follows the OS while the choice is system", async () => {
     const os = stubPrefersColorScheme(false);
     window.localStorage.setItem(STORAGE_KEY, "system");
     render(<Harness />);
     expect(paintState()).toEqual({ scheme: "light", dark: false });
 
-    act(() => {
+    await act(async () => {
       os.set(true);
     });
     expect(paintState()).toEqual({ scheme: "dark", dark: true });

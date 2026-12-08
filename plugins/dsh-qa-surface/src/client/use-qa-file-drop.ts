@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 interface FileDropTarget {
-  readonly element: RefObject<HTMLElement>;
+  readonly element: RefObject<HTMLElement | null>;
   readonly fallback?: boolean;
   readonly canDrop: () => boolean;
   readonly onFiles: (files: File[]) => void;
