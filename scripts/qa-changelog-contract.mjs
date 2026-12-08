@@ -343,7 +343,12 @@ export function incrementVersion(version, bump) {
  * version keeps it satisfied by a stale future entry: once 0.8.0 exists, the
  * next planned release must update QaChangelog.tsx again.
  */
-export function validateQaChangelogCoverage(repoRoot, plans, publishedVersion) {
+export function validateQaChangelogCoverage(
+  repoRoot,
+  plans,
+  publishedVersion,
+  changelogSource,
+) {
   const qaSurfacePlans = plans.filter((plan) =>
     planProjects(plan.content).includes(QA_SURFACE_PROJECT),
   );
@@ -378,7 +383,7 @@ export function validateQaChangelogCoverage(repoRoot, plans, publishedVersion) {
     ];
   }
   const versions = curatedChangelogVersions(
-    readFileSync(changelogPath, "utf8"),
+    changelogSource ?? readFileSync(changelogPath, "utf8"),
   );
   const bumpOrder = { patch: 0, minor: 1, major: 2 };
   const bumps = qaSurfacePlans

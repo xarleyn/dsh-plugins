@@ -933,10 +933,6 @@ export function verifyVersionPlans(
     changelogBaselines === undefined
       ? qaChangelogBaselines(repoRoot, { base, head })
       : changelogBaselines;
-  failures.push(
-    ...validateQaChangelogCoverage(repoRoot, plans, baselines?.version),
-  );
-
   const changelogPath = path.join(
     repoRoot,
     QA_SURFACE_DIRECTORY,
@@ -947,8 +943,42 @@ export function verifyVersionPlans(
     QA_SURFACE_DIRECTORY,
     "package.json",
   );
-  if (existsSync(changelogPath) && existsSync(manifestPath)) {
-    const changelogSource = readFileSync(changelogPath, "utf8");
+  // The curated changelog is split for the file budget; the validators read
+  // the combined source so a split cannot hide or drop an entry.
+  const changelogDir = path.dirname(changelogPath);
+  const recentPath = path.join(changelogDir, "qa-changelog-recent.ts");
+  const archivePath = path.join(changelogDir, "qa-changelog-archive.ts");
+  const changelogSource = !existsSync(changelogPath)
+    ? undefined
+    : existsSync(recentPath) && existsSync(archivePath)
+      ? `export const QA_CHANGELOG: readonly QaChangelogEntry[] = [${[
+          recentPath,
+          archivePath,
+        ]
+          .map((file) => {
+            const text = readFileSync(file, "utf8");
+            const start = text.indexOf("= [");
+            const end = text.lastIndexOf("\n];");
+            if (start < 0 || end < 0)
+              throw new Error(`cannot read ${file}: no array body`);
+            return text.slice(start + 3, end);
+          })
+          .join("")}\n];`
+      : readFileSync(changelogPath, "utf8");
+  failures.push(
+    ...validateQaChangelogCoverage(
+      repoRoot,
+      plans,
+      baselines?.version,
+      changelogSource,
+    ),
+  );
+
+  if (
+    changelogSource !== undefined &&
+    existsSync(changelogPath) &&
+    existsSync(manifestPath)
+  ) {
     const baseSource =
       baselines === null || baselines === undefined ? null : baselines.base;
     failures.push(
