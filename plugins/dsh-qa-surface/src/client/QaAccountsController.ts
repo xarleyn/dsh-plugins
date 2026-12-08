@@ -37,8 +37,11 @@ function tokenExpiresAt(token: string): number | null {
     if (encoded === undefined) return null;
     const decoded = encoded.replace(/-/g, "+").replace(/_/g, "/");
     const payload = JSON.parse(atob(decoded)) as { exp?: unknown };
+    // The QA account token carries epoch milliseconds, not JWT seconds.
+    // Multiplying by 1000 here pushed the renewal timer past its setTimeout
+    // ceiling, so a short-lived OIDC session expired before the first refresh.
     return typeof payload.exp === "number" && Number.isFinite(payload.exp)
-      ? payload.exp * 1000
+      ? payload.exp
       : null;
   } catch {
     return null;

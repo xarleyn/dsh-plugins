@@ -134,8 +134,8 @@ describe("QA OIDC browser lifecycle", () => {
         },
       },
     });
-    const original = clientToken(Math.floor((Date.now() + 120_000) / 1000));
-    const next = clientToken(Math.floor((Date.now() + 300_000) / 1000));
+    const original = clientToken(Date.now() + 120_000);
+    const next = clientToken(Date.now() + 300_000);
     const store = storage();
     store.setItem(TOKEN_KEY, original);
     const refresh = vi.fn(async () => session(next));
