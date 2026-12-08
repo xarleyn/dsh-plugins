@@ -162,8 +162,9 @@ export function selectPdfMode(options: {
 
 export interface ExtractorSelection {
   readonly extractor: DocumentExtractor;
-  /** Extractors to try, in order, when the first one is unreachable. */
+  /** Extractors available after a recoverable failure of the primary. */
   readonly fallbacks: readonly DocumentExtractor[];
+  readonly allowDocxBackendFallback?: boolean;
 }
 
 export function selectExtractor(
@@ -197,7 +198,11 @@ export function selectExtractor(
       markitdown.supports(format)
         ? [markitdown]
         : [];
-    return { extractor: docling, fallbacks };
+    return {
+      extractor: docling,
+      fallbacks,
+      allowDocxBackendFallback: format === "docx",
+    };
   }
   if (markitdown !== undefined && markitdown.supports(format)) {
     return { extractor: markitdown, fallbacks: [] };
@@ -209,7 +214,7 @@ export function selectExtractor(
   );
 }
 
-/** Run the selected extractor, falling back only when it is unreachable. */
+/** Run the selected extractor with an optional fallback for recoverable failures. */
 export async function extractWithFallback(
   selection: ExtractorSelection,
   input: ExtractInput,
@@ -217,12 +222,22 @@ export async function extractWithFallback(
   try {
     return { document: await selection.extractor.extract(input) };
   } catch (error) {
-    const unreachable =
+    const recoverable =
       error instanceof DocumentError &&
       (error.code === "BACKEND_UNAVAILABLE" ||
-        error.code === "BACKEND_TIMEOUT");
+        error.code === "BACKEND_TIMEOUT" ||
+        (selection.allowDocxBackendFallback === true &&
+          error.backend === "docling" &&
+          error.code === "EXTRACTION_FAILED" &&
+          error.details?.["backendFailure"] === true));
     const next = selection.fallbacks[0];
-    if (!unreachable || next === undefined) throw error;
+    if (
+      !recoverable ||
+      next === undefined ||
+      (input.ocr === "force" && next.name === "markitdown")
+    )
+      throw error;
+    input.signal?.throwIfAborted();
     const document = await next.extract(input);
     return { document, fellBackFrom: selection.extractor.name };
   }

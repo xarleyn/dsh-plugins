@@ -17,6 +17,7 @@ import {
   useAdminResource,
 } from "../shared.js";
 import { ModelPolicyEditor } from "../ModelPolicyEditor.js";
+import { QueueSlotsField } from "../QueueSlotsField.js";
 
 const PAGE_SIZE = 25;
 
@@ -409,6 +410,7 @@ export function AdminUsers(props: {
                     <button
                       type="button"
                       className="dsh-qa-admin__danger"
+                      data-testid="qa-admin-users-delete"
                       aria-label={`Удалить аккаунт «${row.fullName || row.displayName}»`}
                       onClick={() => props.onDelete?.(row)}
                     >
@@ -563,6 +565,7 @@ export function AdminUserDetail(props: {
           <button
             type="button"
             className="dsh-qa-admin__danger"
+            data-testid="qa-admin-user-delete"
             onClick={() => props.onDelete?.(detail.user)}
           >
             Удалить аккаунт…
@@ -623,6 +626,7 @@ export function AdminUserDetail(props: {
                 <label>
                   <input
                     type="checkbox"
+                    data-testid="qa-admin-user-subrole-input"
                     checked={access.allowedSubroles.includes(role.id)}
                     disabled={busy}
                     onChange={() => toggleSubrole(role.id)}
@@ -673,47 +677,25 @@ export function AdminUserDetail(props: {
             }
           />
           <h3>Слоты очереди этого аккаунта</h3>
-          <FilterField
+          <QueueSlotsField
             label="Переопределение потолка стенда"
+            inheritLabel="По доступным ролям"
             testId="qa-admin-user-queue-slots"
-          >
-            <select
-              data-testid="qa-admin-user-queue-slots-select"
-              value={
-                access.maxActiveRequests === undefined
-                  ? "inherit"
-                  : String(access.maxActiveRequests)
-              }
-              disabled={busy}
-              onChange={(event) =>
-                void write({
-                  access: assignmentWith(access, {
-                    maxActiveRequests:
-                      event.currentTarget.value === "inherit"
-                        ? undefined
-                        : Number(event.currentTarget.value),
-                  }),
-                })
-              }
-            >
-              <option value="inherit">Как у роли</option>
-              <option value="0">Без ограничения</option>
-              {Array.from({ length: 50 }, (_, index) => index + 1).map(
-                (value) => (
-                  <option key={value} value={String(value)}>
-                    {String(value)}
-                  </option>
-                ),
-              )}
-            </select>
-          </FilterField>
+            value={access.maxActiveRequests}
+            disabled={busy}
+            onChange={(maxActiveRequests) =>
+              void write({
+                access: assignmentWith(access, { maxActiveRequests }),
+              })
+            }
+          />
           <p
             className="dsh-qa-admin__metric-hint"
             data-testid="qa-admin-user-queue-slots-hint"
           >
-            Сколько вопросов стенд отвечает сразу для чатов этого аккаунта. «Как
-            у роли» — число роли, а без её числа — число развёртывания из
-            настроек «Сессия».
+            В режиме «По доступным ролям» берётся самый высокий лимит. Роль без
+            своего значения использует лимит стенда. Если хотя бы одна доступная
+            роль без ограничения, лимита нет.
           </p>
           <h3>Действующие возможности</h3>
           <ul

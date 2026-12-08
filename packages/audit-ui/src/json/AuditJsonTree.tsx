@@ -108,11 +108,15 @@ function JsonNode(props: NodeProps): ReactNode {
           ? JSON.stringify(value)
           : String(value);
     return (
-      <div className="dsh-audit-json__row dsh-audit-json__row--leaf">
+      <div
+        className="dsh-audit-json__row dsh-audit-json__row--leaf"
+        data-testid="audit-json-row"
+      >
         <span className="dsh-audit-json__gutter" />
         <button
           type="button"
           className="dsh-audit-json__key"
+          data-testid="audit-json-copy-path"
           title={`Copy the path ${path}`}
           onClick={() => onCopy(path)}
         >
@@ -122,6 +126,7 @@ function JsonNode(props: NodeProps): ReactNode {
         <button
           type="button"
           className={`dsh-audit-json__value dsh-audit-json__value--${value === null ? "null" : typeof value}`}
+          data-testid="audit-json-copy-value"
           title="Copy this value"
           onClick={() => onCopy(value === null ? "null" : String(value))}
         >
@@ -140,10 +145,11 @@ function JsonNode(props: NodeProps): ReactNode {
 
   return (
     <div className="dsh-audit-json__node">
-      <div className="dsh-audit-json__row">
+      <div className="dsh-audit-json__row" data-testid="audit-json-row">
         <button
           type="button"
           className="dsh-audit-json__toggle"
+          data-testid="audit-json-toggle"
           aria-expanded={isOpen}
           aria-label={isOpen ? `Collapse ${name}` : `Expand ${name}`}
           onClick={() => onToggle(path)}
@@ -174,6 +180,7 @@ function JsonNode(props: NodeProps): ReactNode {
         <button
           type="button"
           className="dsh-audit-json__key"
+          data-testid="audit-json-copy-path"
           title={`Copy the path ${path}`}
           onClick={() => onCopy(path)}
         >
@@ -270,7 +277,7 @@ export function AuditJsonTree(props: AuditJsonTreeProps): ReactNode {
   };
 
   return (
-    <div className="dsh-audit-json">
+    <div className="dsh-audit-json" data-testid="audit-json-view">
       <div className="dsh-audit-json__bar">
         <div
           className="dsh-audit-json__modes"
@@ -280,6 +287,7 @@ export function AuditJsonTree(props: AuditJsonTreeProps): ReactNode {
           <button
             type="button"
             role="tab"
+            data-testid="audit-json-mode-tree"
             aria-selected={activeMode === "tree"}
             className={
               activeMode === "tree"
@@ -294,6 +302,7 @@ export function AuditJsonTree(props: AuditJsonTreeProps): ReactNode {
           <button
             type="button"
             role="tab"
+            data-testid="audit-json-mode-raw"
             aria-selected={activeMode === "raw"}
             className={
               activeMode === "raw"
@@ -311,6 +320,7 @@ export function AuditJsonTree(props: AuditJsonTreeProps): ReactNode {
             <input
               className="dsh-audit-json__search"
               type="search"
+              data-testid="audit-json-filter"
               value={query}
               placeholder="Filter keys and values"
               aria-label="Filter JSON"
@@ -319,6 +329,7 @@ export function AuditJsonTree(props: AuditJsonTreeProps): ReactNode {
             <button
               type="button"
               className="dsh-audit-json__action"
+              data-testid="audit-json-collapse-all"
               onClick={() => setExpanded(new Set())}
             >
               Collapse all
@@ -326,6 +337,7 @@ export function AuditJsonTree(props: AuditJsonTreeProps): ReactNode {
             <button
               type="button"
               className="dsh-audit-json__action"
+              data-testid="audit-json-expand-all"
               onClick={() =>
                 setExpanded(
                   expandToDepth(
@@ -343,6 +355,7 @@ export function AuditJsonTree(props: AuditJsonTreeProps): ReactNode {
           <button
             type="button"
             className="dsh-audit-json__action"
+            data-testid="audit-json-copy-all"
             onClick={() => copy(raw)}
           >
             {copied === raw ? "Copied" : "Copy all"}

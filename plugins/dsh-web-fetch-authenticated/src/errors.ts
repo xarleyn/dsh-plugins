@@ -32,6 +32,7 @@ export const AUTH_FETCH_ERROR_CODES = {
   invalidUrl: "AUTH_FETCH_INVALID_URL",
   providerError: "AUTH_FETCH_PROVIDER_ERROR",
   adapterFailed: "AUTH_FETCH_ADAPTER_FAILED",
+  connectorRequired: "AUTH_FETCH_CONNECTOR_REQUIRED",
 } as const;
 
 /** Scrub free text before it enters an error message. */
@@ -92,6 +93,13 @@ export function networkDenied(detail: string): WebError {
   return new WebError(
     `network access denied by policy: ${detail}`,
     AUTH_FETCH_ERROR_CODES.networkDenied,
+  );
+}
+
+export function connectorRequired(): WebError {
+  return new WebError(
+    "This Confluence site requires the native connector for its account and space access policy. Use confluence_get_page for page content or confluence_get_page_attachments for attachment metadata. To work with attachment bytes, ask the user to attach the file to this chat.",
+    AUTH_FETCH_ERROR_CODES.connectorRequired,
   );
 }
 

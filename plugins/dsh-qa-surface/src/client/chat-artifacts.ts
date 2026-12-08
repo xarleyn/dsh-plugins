@@ -1,4 +1,5 @@
 import type { QaArtifactView } from "../types.js";
+import { canonicalizeWorkspacePath } from "../provenance/normalize.js";
 
 /**
  * The files one turn produced, read out of the tool results that produced them.
@@ -6,15 +7,13 @@ import type { QaArtifactView } from "../types.js";
  * A document the agent made is the result of the conversation, but nothing
  * carries it into the transcript: it is a file in the chat's own workspace, and
  * the only trace it leaves is the line the producing tool rendered. Reading
- * those lines is what turns a paragraph that mentions a file into a card a
+ * those receipts is what turns a paragraph that mentions a file into a card a
  * person can open and download, so the reader does not have to know the files
  * tab exists to receive what they asked for.
  *
- * The line shape belongs to the tools of `@yadsh/dsh-documents`, which report
- * every produced file as `<format>: <path> (<size>, sha256 …)`. The path is the
- * workspace-relative name the tool was asked to report: an absolute path would
- * both refuse at the workspace fence and print the account's own directory into
- * the answer, so a line carrying one is ignored rather than rendered.
+ * Document tools report each output as `<format>: <path> (<size>, sha256 …)`.
+ * Native writes attest the destination in their saved result. Both paths are
+ * shown relative to the workspace.
  */
 
 /** The tools that hand a file to the user, and the formats each reports. */
@@ -80,6 +79,44 @@ function isFileName(value: string): boolean {
   return /^[^./\\][^/\\]*\.[A-Za-z][A-Za-z0-9]{0,9}$/u.test(baseName(value));
 }
 
+/** Older journals may retain only the native write tool's rendered receipt. */
+const WRITE_RECEIPT =
+  /^<path>([^\r\n]+)<\/path>\r?\n<type>file<\/type>\r?\n<content>\r?\n(?:Created|Updated) file\r?\n<\/content>$/u;
+const EDITOR_CREATE_RECEIPT = /^New file created successfully at: ([^\r\n]+)$/u;
+
+function artifactOfWrite(
+  toolName: "write" | "str_replace_editor",
+  output: string | null,
+  presentation: unknown,
+  workspaceRoot: string | undefined,
+): readonly QaArtifactView[] {
+  const meta = presentation as
+    | { readonly operation?: unknown; readonly path?: unknown }
+    | null
+    | undefined;
+  const rawPath =
+    toolName === "write" &&
+    (meta?.operation === "create" || meta?.operation === "update") &&
+    typeof meta.path === "string"
+      ? meta.path
+      : (toolName === "write" ? WRITE_RECEIPT : EDITOR_CREATE_RECEIPT).exec(
+          output?.trim() ?? "",
+        )?.[1];
+  if (rawPath === undefined) return [];
+  const path = canonicalizeWorkspacePath(rawPath, workspaceRoot);
+  if (
+    path === "" ||
+    path === "." ||
+    path === ".." ||
+    path.startsWith("../") ||
+    isAbsolutePath(path)
+  )
+    return [];
+  const name = baseName(path);
+  const format = /\.([^.]+)$/u.exec(name)?.[1]?.toLowerCase() ?? "file";
+  return [{ path, name, format, bytes: null }];
+}
+
 /**
  * The files one tool result reports, in the order it reported them.
  *
@@ -90,7 +127,11 @@ function isFileName(value: string): boolean {
 export function artifactsOfToolResult(
   toolName: string,
   output: string | null,
+  presentation?: unknown,
+  workspaceRoot?: string,
 ): readonly QaArtifactView[] {
+  if (toolName === "write" || toolName === "str_replace_editor")
+    return artifactOfWrite(toolName, output, presentation, workspaceRoot);
   const formats = PRODUCED_FORMATS[toolName];
   if (formats === undefined || output === null) return [];
   const artifacts: QaArtifactView[] = [];

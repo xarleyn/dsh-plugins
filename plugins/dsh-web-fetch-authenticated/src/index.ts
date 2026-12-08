@@ -27,6 +27,7 @@ import {
   type WebFetchAuthVolatileConfig,
 } from "./config.js";
 import { AuthenticatedFetchProvider } from "./provider.js";
+import { connectorRequired } from "./errors.js";
 import { createFetchImageTool } from "./tools/fetch-image.js";
 import { createFetchFileTool } from "./tools/fetch-file.js";
 import { diagnose as runDiagnose, testRule as runTest } from "./testing.js";
@@ -118,6 +119,15 @@ export class WebFetchAuthenticated
   private readonly logger: PluginLogger;
   private readonly credentials: CredentialResolver;
 
+  private readonly requiresConfluenceConnector = (url: URL): boolean =>
+    (
+      this.ctx.get("qaIntegrations") as
+        | {
+            requiresConfluenceConnector?(url: URL): boolean;
+          }
+        | undefined
+    )?.requiresConfluenceConnector?.(url) === true;
+
   constructor(ctx: Context, config: WebFetchAuthVolatileConfig) {
     super(ctx, "webFetchAuth", { namespace: "webFetchAuth" });
     this.logger = getPluginLogger({
@@ -142,6 +152,7 @@ export class WebFetchAuthenticated
     const provider = new AuthenticatedFetchProvider({
       configSource: () => this.currentConfig(),
       credentials: this.credentials,
+      requiresConfluenceConnector: this.requiresConfluenceConnector,
       logger: this.logger,
     });
 
@@ -162,6 +173,17 @@ export class WebFetchAuthenticated
         createFetchFileTool({
           downloader: provider,
           attachments: toolCtx.attachments,
+          documentInputPath: (sessionId, file) =>
+            (
+              ctx.get("qaSurface") as
+                | {
+                    admitDownloadedFile?(
+                      sessionId: string,
+                      file: string,
+                    ): string | undefined;
+                  }
+                | undefined
+            )?.admitDownloadedFile?.(sessionId, file),
         }),
       );
       ctx.effect(
@@ -216,6 +238,10 @@ export class WebFetchAuthenticated
       {
         configSource: () => this.currentConfig(),
         credentials: this.credentials,
+        requireConnector: (target) => {
+          if (this.requiresConfluenceConnector(target))
+            throw connectorRequired();
+        },
       },
       ruleId,
       url,

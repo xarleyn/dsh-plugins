@@ -63,6 +63,11 @@ describe("integration token clarification settings", () => {
       db.exec(
         "BEGIN; DROP TABLE qa_deleted_chats; ALTER TABLE qa_ownership DROP COLUMN qa_owner_delete; DROP TABLE qa_pending_session_removals; DROP TABLE qa_account_removals;",
       );
+      // The fixture starts at the current schema; put the v9 renewal objects
+      // back to the shape the target version actually had.
+      db.exec("DROP TABLE IF EXISTS qa_oidc_refresh;");
+      if (version >= 5)
+        db.exec("ALTER TABLE qa_oidc_sessions DROP COLUMN chain_started_at;");
       if (version < 6)
         db.exec(
           "ALTER TABLE qa_service_tokens DROP COLUMN history_folder_json; DROP TABLE qa_integration_session_folders;",
@@ -92,14 +97,18 @@ describe("integration token clarification settings", () => {
         schema
           .prepare("SELECT value FROM qa_meta WHERE key='schema_version'")
           .get(),
-      ).toEqual({ value: "8" });
+      ).toEqual({ value: "9" });
       expect(
         schema
           .prepare(
             "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'qa_oidc_%' ORDER BY name",
           )
           .all(),
-      ).toEqual([{ name: "qa_oidc_identities" }, { name: "qa_oidc_sessions" }]);
+      ).toEqual([
+        { name: "qa_oidc_identities" },
+        { name: "qa_oidc_refresh" },
+        { name: "qa_oidc_sessions" },
+      ]);
       schema.close();
       migrated.recordIntegrationRequestPolicy(
         "demo-chat",

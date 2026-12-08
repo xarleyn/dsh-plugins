@@ -71,6 +71,7 @@ export function QaChatActions(props: {
         ref={trigger}
         type="button"
         className="dsh-qa-chat-actions__trigger"
+        data-testid="qa-chat-actions-trigger"
         aria-label={`Действия чата ${props.name}`}
         title="Действия чата"
         aria-expanded={open}
@@ -88,6 +89,7 @@ export function QaChatActions(props: {
               ref={menu}
               style={position}
               className="dsh-qa-chat-actions__menu"
+              data-testid="qa-chat-actions-menu"
               role="group"
               aria-label="Действия чата"
             >
@@ -95,6 +97,7 @@ export function QaChatActions(props: {
                 <>
                   <button
                     type="button"
+                    data-testid="qa-chat-actions-toggle-pin"
                     onClick={() => {
                       setOpen(false);
                       trigger.current?.focus();
@@ -107,6 +110,7 @@ export function QaChatActions(props: {
                   </button>
                   <button
                     type="button"
+                    data-testid="qa-chat-actions-move"
                     onClick={() => {
                       setOpen(false);
                       trigger.current?.focus();
@@ -117,6 +121,7 @@ export function QaChatActions(props: {
                   </button>
                   <button
                     type="button"
+                    data-testid="qa-chat-actions-move-earlier"
                     disabled={props.organization.onEarlier === undefined}
                     onClick={() => {
                       setOpen(false);
@@ -127,6 +132,7 @@ export function QaChatActions(props: {
                   </button>
                   <button
                     type="button"
+                    data-testid="qa-chat-actions-move-later"
                     disabled={props.organization.onLater === undefined}
                     onClick={() => {
                       setOpen(false);
@@ -140,6 +146,7 @@ export function QaChatActions(props: {
               {props.onShare === undefined ? null : (
                 <button
                   type="button"
+                  data-testid="qa-chat-actions-share"
                   onClick={() => {
                     setOpen(false);
                     trigger.current?.focus();
@@ -151,6 +158,7 @@ export function QaChatActions(props: {
               )}
               <button
                 type="button"
+                data-testid="qa-chat-actions-copy-session-id"
                 onClick={() => {
                   props.onCopySessionId();
                   setOpen(false);
@@ -162,6 +170,7 @@ export function QaChatActions(props: {
               {props.onDelete === undefined ? null : (
                 <button
                   type="button"
+                  data-testid="qa-chat-actions-delete"
                   onClick={() => {
                     setOpen(false);
                     if (trigger.current) props.onDelete?.(trigger.current);

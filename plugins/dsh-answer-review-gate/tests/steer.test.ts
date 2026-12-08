@@ -153,8 +153,8 @@ describe("failure-policy steers", () => {
   it("ask for an honest qualification, not for concealment", () => {
     const steer = renderQualificationSteer("provider down");
     expect(steer).toContain("did not complete");
-    expect(steer).toContain("complete answer");
-    expect(steer).toContain("requested output format");
+    expect(steer).toContain("Start with the supported result");
+    expect(steer).toContain("name the exact claim");
     expectNoConcealmentRule(steer);
   });
 
@@ -162,5 +162,12 @@ describe("failure-policy steers", () => {
     const steer = renderClosedModeSteer("reviewer timeout");
     expect(steer).toContain("unverified");
     expectNoConcealmentRule(steer);
+  });
+
+  it("keeps closed-mode corrections on the user's evidence when the receipt carries status", () => {
+    const steer = renderClosedModeSteer("reviewer timeout", true);
+    expect(steer).toContain("Omit unsupported claims");
+    expect(steer).toContain("withhold any document export");
+    expect(steer).toContain("attached receipt");
   });
 });

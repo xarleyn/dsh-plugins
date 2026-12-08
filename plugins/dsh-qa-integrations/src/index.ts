@@ -17,6 +17,10 @@ import {
 import { IntegrationError, publicIntegrationError } from "./errors.js";
 import Bitrix24Provider from "./providers/bitrix24/index.js";
 import ConfluenceProvider from "./providers/confluence/index.js";
+import {
+  protectedConfluenceBases,
+  requiresConfluenceConnector,
+} from "./providers/confluence/web-read-policy.js";
 import type { IntegrationProvider } from "./providers/contract.js";
 import {
   GITLAB_CI_SPLIT_CAPABILITIES,
@@ -164,6 +168,11 @@ export class QaIntegrations extends TypertRemoteService {
   private toolRemovers: readonly (() => void)[] = [];
   /** The mounted tool-name list; an unchanged signature never re-registers. */
   private toolsKey = "";
+  private confluenceConnectorOnly: readonly URL[] = [];
+
+  requiresConfluenceConnector(url: URL): boolean {
+    return requiresConfluenceConnector(url, this.confluenceConnectorOnly);
+  }
 
   constructor(ctx: IntegrationsContext, rawConfig: LiveQaIntegrationsConfig) {
     super(ctx, "qaIntegrations", { namespace: "qaIntegrations" });
@@ -237,6 +246,7 @@ export class QaIntegrations extends TypertRemoteService {
    */
   private applyConfig(config: ResolvedQaIntegrationsConfig): void {
     this.enabled = config.enabled;
+    this.confluenceConnectorOnly = protectedConfluenceBases(config);
     if (
       config.dataPath !== this.bootDataPath ||
       config.masterKeyPath !== this.bootMasterKeyPath ||

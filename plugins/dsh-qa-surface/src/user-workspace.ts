@@ -72,6 +72,28 @@ export function canonicalCandidate(input: string): string {
   }
 }
 
+/** Only the published corpus's image directory may be reused by documents. */
+export function qaSharedDocumentationAssetsRoot(
+  docsRoot: string,
+  sharedReadOnlyRoots: readonly string[],
+): string | undefined {
+  const configured = docsRoot.trim();
+  if (!path.isAbsolute(configured) || sharedReadOnlyRoots.length === 0) return;
+  try {
+    const docs = canonicalCandidate(configured);
+    if (
+      !sharedReadOnlyRoots.some((root) =>
+        pathIsInside(docs, canonicalCandidate(root)),
+      )
+    )
+      return;
+    const assets = path.join(docs, "_assets");
+    if (lstatSync(assets).isDirectory()) return assets;
+  } catch {
+    // Missing or inaccessible corpus assets grant nothing.
+  }
+}
+
 function assertPlainDirectory(input: string): void {
   const stat = lstatSync(input);
   if (stat.isSymbolicLink() || !stat.isDirectory()) {

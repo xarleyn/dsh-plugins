@@ -7,6 +7,7 @@ import {
 } from "../src/gate.js";
 import { resolveAnswerReviewGateConfig } from "../src/config.js";
 import type { ReviewAudit } from "../src/audit.js";
+import type { ReviewReceipt } from "../src/receipt.js";
 import type { ResolvedAnswerReviewGateConfig } from "../src/config.js";
 import type {
   ReviewAuditEntry,
@@ -153,6 +154,7 @@ interface GateResult {
 function makeGate(
   face: SubagentsFace,
   overrides: Partial<ResolvedAnswerReviewGateConfig> = {},
+  receipts?: ReviewReceipt[],
 ): GateResult {
   const steers: SteerRecord[] = [];
   const auditEntries: ReviewAuditEntry[] = [];
@@ -163,6 +165,13 @@ function makeGate(
   } as unknown as ReviewAudit;
   const gate = new AnswerReviewGate({
     config: () => config(overrides),
+    ...(receipts === undefined
+      ? {}
+      : {
+          publishStatus: (_agent, receipt) => {
+            receipts.push(receipt);
+          },
+        }),
     logger: { info: () => {}, warn: () => {}, error: () => {} },
     audit,
     now: (() => {
@@ -244,10 +253,10 @@ describe("per-round review deadline", () => {
     const aborted: Promise<void> = new Promise((resolve) => {
       roundSignal.addEventListener("abort", () => resolve(), { once: true });
     });
-    await vi.advanceTimersByTimeAsync(5_500);
+    await vi.advanceTimersByTimeAsync(10_500);
     await aborted;
     expect(await pending).toBe("failure");
-    expect(face.dispose).toHaveBeenCalledOnce();
+    expect(face.dispose).toHaveBeenCalledTimes(2);
 
     // The turn keeps running: the honest qualification is steered and the
     // failure is audited with its own reason.
@@ -266,10 +275,10 @@ describe("per-round review deadline", () => {
       surfaceOf(request("the question"), answer(TEXT_A), answer(TEXT_B)),
       2,
     );
-    expect(face.started).toHaveLength(2);
+    expect(face.started).toHaveLength(3);
     await vi.advanceTimersByTimeAsync(5_500);
     expect(await second).toBe("failure");
-    expect(face.dispose).toHaveBeenCalledTimes(2);
+    expect(face.dispose).toHaveBeenCalledTimes(3);
     // One failure steer per user turn: the second timeout adds none.
     expect(steers).toHaveLength(1);
   });
@@ -292,6 +301,45 @@ describe("per-round review deadline", () => {
     expect(await pending).toBe("pass");
     await vi.advanceTimersByTimeAsync(120_000);
     expect(face.started).toHaveLength(1);
+  });
+
+  it("retries the same candidate after a timeout and publishes PASS without a warning steer", async () => {
+    vi.useFakeTimers();
+    const hanging = new HangingFace();
+    const face = new ScriptedFace();
+    const start = face.startActivation.bind(face);
+    vi.spyOn(face, "startActivation")
+      .mockImplementationOnce(hanging.startActivation.bind(hanging))
+      .mockImplementation(start);
+    const receipts: ReviewReceipt[] = [];
+    const { gate, steers } = makeGate(
+      face,
+      {
+        reviewer: { ...config().reviewer, roundTimeoutMs: 5_000 },
+      },
+      receipts,
+    );
+    const result = stopAt(
+      gate,
+      surfaceOf(request("Explain file locks"), answer(TEXT_A)),
+      1,
+    );
+    await vi.advanceTimersByTimeAsync(5_001);
+    expect(hanging.started[0]?.signal.aborted).toBe(true);
+    expect(face.started).toHaveLength(1);
+    const settled = face.settle(PASS);
+    await vi.advanceTimersByTimeAsync(1);
+    await settled;
+    expect(await result).toBe("pass");
+    expect(steers).toEqual([]);
+    expect(receipts.map(({ status }) => status)).toEqual([
+      "reviewing",
+      "recovering",
+      "pass",
+    ]);
+    expect(
+      new Set(receipts.map(({ candidateHash }) => candidateHash)).size,
+    ).toBe(1);
   });
 
   it("releases a cancelled turn while the reviewer is still starting without a deadline", async () => {

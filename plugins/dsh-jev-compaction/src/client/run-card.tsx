@@ -105,6 +105,7 @@ function RunCard({
       <button
         type="button"
         className="jevc-run-header"
+        data-testid="jevc-run-toggle"
         aria-expanded={expanded}
         aria-label={
           expanded

@@ -80,6 +80,36 @@ function waiverLifecycle(
 }
 
 describe("collectCandidate", () => {
+  it("leaves a form-only turn unreviewed and collects prose in the same turn", () => {
+    const form = {
+      type: "assistant/message",
+      data: {
+        turn: 1,
+        message: {
+          content: [{ type: "tool-call", name: "request_user_form" }],
+        },
+      },
+    };
+    const request = userMessage("Investigate the Jira issue");
+    expect(
+      collectCandidate(makeSession([request, form]), undefined, 1),
+    ).toBeNull();
+    const material = "The version 2.0 fix prevents data loss.";
+    expect(
+      collectCandidate(
+        makeSession([request, assistantMessage(material), form]),
+        undefined,
+        1,
+      ),
+    ).toMatchObject({ text: material, candidateSeq: 1 });
+    expect(
+      collectCandidate(
+        makeSession([request, assistantMessage(material)]),
+        undefined,
+        2,
+      ),
+    ).toBeNull();
+  });
   it("keeps an image-only human request instead of falling back to an older question", () => {
     const image: ContentBlock = {
       type: "image",

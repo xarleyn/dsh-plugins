@@ -2,6 +2,11 @@ import type { PluginLogger } from "@yadsh/dsh-plugin-log";
 import type { QaAccounts } from "../accounts/store.js";
 import type { QaChatSharingStore } from "../chat-sharing/store.js";
 import type { QaSessionPurge } from "./session-purge.js";
+import type { QaMaintenanceStore } from "./maintenance-store.js";
+import type {
+  QaMaintenanceInput,
+  QaMaintenanceWindow,
+} from "../types/maintenance.js";
 import { QaAccountsError } from "../accounts/store.js";
 import type { QaAccessService } from "../access/service.js";
 import type { QaRoleRepository } from "../access/role-repository.js";
@@ -205,6 +210,7 @@ interface QaRunningScan {
 export interface QaAdminServiceOptions {
   readonly accounts: () => QaAccounts | undefined;
   readonly quality: () => QaQualityStore;
+  readonly maintenance?: () => QaMaintenanceStore;
   readonly roles: () => QaRoleRepository;
   readonly access: () => QaAccessService;
   readonly sessionLog: QaSessionLogReader;
@@ -343,6 +349,30 @@ export class QaAdminService {
       );
     }
     return { accounts, actor };
+  }
+
+  private maintenance(token: string): QaMaintenanceStore {
+    this.require(token, "settings.manage");
+    const store = this.options.maintenance?.();
+    if (store === undefined) throw new Error("QA maintenance is unavailable.");
+    return store;
+  }
+
+  maintenanceWindows(token: string): readonly QaMaintenanceWindow[] {
+    return this.maintenance(token).list();
+  }
+
+  saveMaintenance(
+    token: string,
+    id: string,
+    revision: number | null,
+    input: QaMaintenanceInput,
+  ): void {
+    this.maintenance(token).save(id, revision, input);
+  }
+
+  cancelMaintenance(token: string, id: string, revision: number): void {
+    this.maintenance(token).cancel(id, revision);
   }
 
   // -------------------------------------------------------------------------

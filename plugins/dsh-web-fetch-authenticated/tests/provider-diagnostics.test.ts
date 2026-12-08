@@ -25,6 +25,38 @@ async function track(server: FixtureServer): Promise<FixtureServer> {
 }
 
 describe("tester and diagnostics (UI API sanitization)", () => {
+  test("requires the native connector for protected content across fetch variants", async () => {
+    const server = await track(
+      await startFixture({
+        "/secure/wiki/page": { body: "private fixture" },
+        "/secure/public": { body: "published fixture" },
+        "/secure/redirect": {
+          status: 302,
+          headers: { location: "/secure/wiki/page" },
+        },
+      }),
+    );
+    const { provider, lookups } = newProvider(
+      configWith([fixtureRule(server.origin)]),
+      (url) => url.pathname.startsWith("/secure/wiki/"),
+    );
+    const protectedUrl = { url: `${server.origin}/secure/wiki/page` };
+    for (const fetch of [
+      () => provider.fetch(protectedUrl),
+      () => provider.fetchFile(protectedUrl),
+      () => provider.fetchImage(protectedUrl, { maxBytes: 1024 }),
+    ])
+      await expectCode("AUTH_FETCH_CONNECTOR_REQUIRED", fetch);
+    expect(lookups).toEqual([]);
+    expect(server.requests).toEqual([]);
+    await expectCode("AUTH_FETCH_CONNECTOR_REQUIRED", () =>
+      provider.fetch({ url: `${server.origin}/secure/redirect` }),
+    );
+    expect(server.requests).toHaveLength(1);
+    expect(
+      await provider.fetch({ url: `${server.origin}/secure/public` }),
+    ).toMatchObject({ statusCode: 200 });
+  });
   test("testRule reports success without secrets and records the outcome", async () => {
     const server = await track(
       await startFixture({

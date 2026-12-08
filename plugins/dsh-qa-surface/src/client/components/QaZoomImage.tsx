@@ -51,6 +51,7 @@ export function QaZoomImage({
       <button
         type="button"
         className="dsh-qa-zoom"
+        data-testid="qa-image-zoom-open"
         aria-label={openLabel}
         title={openLabel}
         onClick={() => setZoomed(true)}

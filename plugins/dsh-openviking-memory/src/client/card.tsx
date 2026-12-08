@@ -722,7 +722,9 @@ export function OpenVikingMemoryCard({ form, settingsForm }: CardProps) {
             className="ovm-advanced"
             data-testid="openviking-card-advanced"
           >
-            <summary>Advanced</summary>
+            <summary data-testid="openviking-card-advanced-summary">
+              Advanced
+            </summary>
             <div className="ovm-advanced-content">
               <ToggleRow
                 label="skipSubagentSessions"

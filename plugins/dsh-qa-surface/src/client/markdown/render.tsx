@@ -320,7 +320,12 @@ function inlineNodes(
             {href === undefined ? (
               node.value
             ) : (
-              <a href={href} target="_blank" rel="noopener noreferrer">
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="qa-md-inline-code-link"
+              >
                 {node.value}
               </a>
             )}
@@ -359,6 +364,7 @@ function inlineNodes(
             href={href}
             target="_blank"
             rel="noopener noreferrer"
+            data-testid="qa-md-link"
           >
             <LinkGlyph />
             {children(node.children, nodeKey, { ...context, inLink: true })}

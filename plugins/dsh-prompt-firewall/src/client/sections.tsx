@@ -383,7 +383,7 @@ export function AuditSection(props: {
   const { config, writable, setPath } = props;
   return (
     <details className="pf-advanced" data-testid="pf-audit">
-      <summary>Audit & metrics</summary>
+      <summary data-testid="pf-audit-toggle">Audit & metrics</summary>
       <div className="pf-advanced-content pf-grid">
         <Toggle
           checked={config?.audit?.enabled ?? true}

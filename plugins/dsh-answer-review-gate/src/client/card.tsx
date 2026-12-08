@@ -154,6 +154,7 @@ export function ReviewSettingsCard({
                 className="review-settings__control"
                 key={displayed}
                 type="number"
+                data-testid={`review-settings-budget-${field.key}`}
                 min={field.min}
                 max={field.max}
                 step={1}
@@ -191,6 +192,7 @@ export function ReviewSettingsCard({
           </span>
           <select
             className="review-settings__control"
+            data-testid="review-settings-fail-mode"
             disabled={!writable}
             value={value?.failMode ?? "warn"}
             onChange={(event) =>

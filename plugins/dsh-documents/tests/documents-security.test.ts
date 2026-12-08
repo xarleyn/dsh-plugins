@@ -469,7 +469,7 @@ describe("directives", () => {
     const html = "# Title\n\n<script>alert(1)</script>\n";
     expect(() =>
       applyDirectives(html, { backend: "docx", allowRawMarkup: false }),
-    ).toThrow(/raw markup/u);
+    ).toThrow(/raw markup/iu);
     expect(
       applyDirectives(html, { backend: "docx", allowRawMarkup: true }).markdown,
     ).toContain("<script>");
@@ -485,6 +485,22 @@ describe("directives", () => {
         allowRawMarkup: false,
       }),
     ).toThrow(/Typst/u);
+  });
+
+  test("reports a source position and accepts encoded literal syntax", () => {
+    const options = { backend: "docx" as const, allowRawMarkup: false };
+    expect(() =>
+      applyDirectives("# Демо\r\n\r\nТекст <script>\r\n{{template}}", options),
+    ).toThrow(
+      expect.objectContaining({
+        code: "INVALID_INPUT",
+        details: { kind: "HTML element", line: 3, column: 7 },
+        message: expect.stringContaining("Markdown character references"),
+      }),
+    );
+    const literal =
+      "# Демо\n\n| Поле | Запись |\n| --- | --- |\n| Значение | &lt;script&gt; и &#123;{example}} |";
+    expect(applyDirectives(literal, options).markdown).toBe(literal);
   });
 });
 

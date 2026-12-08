@@ -27,6 +27,8 @@ export interface MarkItDownProviderOptions {
 }
 
 const VERSION_TIMEOUT_MS = 10_000;
+const INLINE_IMAGE =
+  /!\[([^[\]\r\n]*)\]\(data:image\/[a-z\d.+-]+;base64(?:,[a-z\d+/=\s]+|\.{3})\)/giu;
 
 export class MarkItDownExtractor implements DocumentExtractor {
   readonly name = "markitdown";
@@ -96,7 +98,7 @@ export class MarkItDownExtractor implements DocumentExtractor {
       context: "extracting Markdown",
       fallbackCode: "EXTRACTION_FAILED",
     });
-    const text = result.stdout.trimStart();
+    const text = result.stdout.replace(INLINE_IMAGE, "$1").trimStart();
     if (text.trim() === "") {
       throw new DocumentError(
         "EXTRACTION_FAILED",

@@ -500,6 +500,50 @@ describe("QA administration", () => {
     });
   });
 
+  it.each([
+    ["50", 50],
+    ["0", 0],
+    ["inherit", undefined],
+  ] as const)("saves the role queue limit %s", async (choice, limit) => {
+    const { value, snapshot, updateSubrole } = api();
+    Object.assign(snapshot.config.subroles[0]!, { maxActiveRequests: 10 });
+    render(
+      <QaAdmin
+        api={value}
+        token="demo-token"
+        routePath="/qa"
+        onPreview={() => undefined}
+      />,
+    );
+    await screen.findAllByTestId("qa-admin-role-card");
+    fireEvent.click(screen.getAllByTestId("qa-admin-role-edit")[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Модель" }));
+    const field = screen.getByRole<HTMLSelectElement>("combobox", {
+      name: "Лимит одновременных вопросов",
+    });
+    expect(field.value).toBe("10");
+
+    fireEvent.change(field, { target: { value: choice } });
+    expect(field.value).toBe(choice);
+    expect(updateSubrole).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("qa-admin-role-tab-general"));
+    fireEvent.click(screen.getByRole("button", { name: "Модель" }));
+    expect(
+      screen.getByTestId("qa-admin-role-queue-slots-select"),
+    ).toHaveProperty("value", choice);
+    fireEvent.click(screen.getByTestId("qa-admin-role-save"));
+
+    await screen.findAllByTestId("qa-admin-role-card");
+    const [token, roleId, saved] = updateSubrole.mock.calls[0]!;
+    expect(token).toBe("demo-token");
+    expect(roleId).toBe("analyst");
+    if (limit === undefined) {
+      expect(saved).not.toHaveProperty("maxActiveRequests");
+    } else {
+      expect(saved).toHaveProperty("maxActiveRequests", limit);
+    }
+  });
+
   it("uses administrator-facing names for role tool buckets and grants", async () => {
     const { value } = api();
     render(

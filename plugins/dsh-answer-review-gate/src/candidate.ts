@@ -35,6 +35,7 @@ export interface CollectedCandidate {
   /** Immutable event position of the exact answer reviewed. */
   readonly candidateSeq: number;
   readonly text: string;
+  readonly alsoRequestsInput?: true;
   /** Latest real user message before the candidate; null when not found. */
   readonly requestText: string | null;
   /**
@@ -106,24 +107,52 @@ export function attachmentHandleTexts(
 export function collectCandidate(
   session: CandidateSession,
   pathFor?: (file: FileReference) => string | undefined,
+  turn?: number,
 ): CollectedCandidate | null {
   const nodes = session.surface.nodes;
+  let collectingInput = false;
   for (let i = nodes.length - 1; i >= 0; i -= 1) {
     const event = session.eventAt(nodes[i]!);
     if (event === undefined || event.type !== "assistant/message") continue;
     const data = event.data as {
+      readonly turn?: number;
       readonly interrupted?: true;
       readonly message?: { readonly content: readonly ContentBlock[] };
     };
+    if (turn !== undefined && data.turn !== undefined && data.turn !== turn)
+      return null;
     if (data.interrupted === true) return null;
     if (data.message === undefined) return null;
+    const calls = data.message.content.filter(
+      (part) => part.type === "tool-call",
+    );
+    const inputCalls = calls.filter(
+      (call) =>
+        call.name === "request_user_form" || call.name === "ask_user_question",
+    );
     const text = textOfBlocks(data.message.content);
-    if (text === "") return null;
+    if (text === "") {
+      // Input is collected by native, typed interactions. If the last message
+      // contains only such calls, still check any prose earlier in this turn.
+      if (
+        !collectingInput &&
+        calls.length > 0 &&
+        calls.length === inputCalls.length &&
+        turn !== undefined &&
+        data.turn === turn
+      )
+        collectingInput = true;
+      if (collectingInput) continue;
+      return null;
+    }
     const candidateSeq = nodes[i]!;
     const request = collectUserRequest(session, candidateSeq, pathFor);
     return {
       candidateSeq,
       text,
+      ...(collectingInput || inputCalls.length > 0
+        ? { alsoRequestsInput: true }
+        : {}),
       requestText: request?.text ?? null,
       requestAttachments: request?.attachments ?? [],
       ...(request?.files.length ? { requestFiles: request.files } : {}),

@@ -1,7 +1,17 @@
 import { qaDelegatedHeader } from "./shared/session-lineage.js";
 import type { Context } from "@deepseek-ai/cordis";
 import type { Agent } from "@deepseek-ai/dsh-agent";
+import {
+  LlmError,
+  ProviderRequestId,
+  type UserMessage,
+} from "@deepseek-ai/dsh-llm";
 import type { QaQueueStatus } from "./types.js";
+import {
+  isQueueAdmissionFailure,
+  QA_QUEUE_UNAVAILABLE,
+  QA_QUEUE_UNLOADED,
+} from "./shared/request-queue-failure.js";
 
 interface Waiting {
   readonly agent: Agent;
@@ -45,12 +55,50 @@ export class QaRequestScheduler {
   }
 
   install(ctx: Context): () => void {
+    this.closed = false;
     const guards = new Map<Agent, () => void>();
     const guard = async (
-      { agent, signal }: { agent: Agent; signal: AbortSignal },
+      {
+        agent,
+        signal,
+        step,
+        messages = [],
+      }: {
+        agent: Agent;
+        signal: AbortSignal;
+        step?: number;
+        messages?: readonly UserMessage[];
+      },
       next: () => Promise<import("@deepseek-ai/dsh-agent").PreStepDecision>,
     ) => {
-      if (this.roots().includes(agent)) await this.acquire(agent, signal);
+      if (
+        (!this.closed || step === undefined || step < 2) &&
+        this.roots().includes(agent)
+      ) {
+        try {
+          await this.acquire(agent, signal);
+        } catch (error) {
+          const users = messages.filter(
+            (message) => message.source.kind === "user",
+          );
+          const source = users.length === 1 ? users[0]?.source : undefined;
+          if (
+            error instanceof LlmError &&
+            isQueueAdmissionFailure(error.code) &&
+            source &&
+            "rpcId" in source &&
+            typeof source.rpcId === "string"
+          ) {
+            // Harness persists this diagnostic identifier with the terminal
+            // failure. For admission codes it identifies the rejected RPC.
+            throw LlmError.fromFailure({
+              ...error.failure,
+              requestId: ProviderRequestId(source.rpcId),
+            });
+          }
+          throw error;
+        }
+      }
       signal.throwIfAborted();
       return next();
     };
@@ -120,7 +168,12 @@ export class QaRequestScheduler {
   acquire(agent: Agent, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
     if (this.closed)
-      return Promise.reject(new Error("The request queue is unavailable."));
+      return Promise.reject(
+        LlmError.fromFailure({
+          code: QA_QUEUE_UNAVAILABLE,
+          message: "The request queue is unavailable before admission.",
+        }),
+      );
     if (this.active.has(agent)) {
       this.retiring.delete(agent);
       return Promise.resolve();
@@ -264,10 +317,16 @@ export class QaRequestScheduler {
   }
 
   dispose(): void {
+    if (this.closed) return;
     this.closed = true;
     for (const entry of this.waiting.values()) {
       entry.signal.removeEventListener("abort", entry.cancel);
-      entry.reject(new Error("The request queue was unloaded."));
+      entry.reject(
+        LlmError.fromFailure({
+          code: QA_QUEUE_UNLOADED,
+          message: "The request queue was unloaded before admission.",
+        }),
+      );
     }
     this.waiting.clear();
     this.active.clear();

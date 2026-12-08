@@ -222,49 +222,19 @@ how many chat turns the stand answers simultaneously. A deployment hosting its
 model on a single card needs it: the third question does not add capacity, it
 slows the two already running.
 
-That number is the profile's default, and two layers above it override it per
-turn — `maxActiveRequests` on a subrole (set on the admin console's «Саброли»
-page), then on an account (the user card's «Слоты очереди этого аккаунта»).
-The account wins over the role, the role wins over the deployment, 0 is a real
-override that lifts the ceiling for that principal's turns, and a field left
-absent keeps the layer below it. The value is read where a turn is admitted and
-where `qaSurface/queueStatus` answers, so a change applies to the next turn
+An explicit `maxActiveRequests` on the account applies to all of its chats.
+Otherwise the server uses the most permissive limit among the account's enabled
+assigned roles. A role with no override uses the deployment default. At either
+level, 0 means unlimited and wins over a finite role limit. The same policy is
+read by admission and `qaSurface/queueStatus`, so role and limit changes apply
 without reloading the plugin.
 
-The count is read from the Host, because only the Host can see it. It is the
-harness's own `running` on the top-level agents, so a question that arrived
-through the HTTP API occupies a place, a chat another account is reading does,
-and nothing has to be reported back by a browser that closed mid-answer. A
-delegated expert's requests belong to the turn that delegated it, so they do not
-cost a second place.
-
-Before a send the browser asks `qaSurface/queueStatus`. When the stand is full,
-the question is not sent at all: it arrives neither at the Host nor in the
-transcript, the chat of a first question is never created, the composer keeps
-the text, and the visitor reads how many requests the stand already has in work.
-That number is the whole load, this visitor's own turns included, so the notice
-names occupied places rather than a queue ahead of the question it refused to
-send. Closing that notice uncovers the same text, and asking again is the
-visitor's own keystroke.
-
-The ceiling bounds questions, not every send the composer can make. A message
-typed while its own chat is answering joins that chat's queue — the Host takes it
-as the next turn of a driver that is busy either way — so it is admitted without
-the read, and a stand capped at one still lets a visitor add to the conversation
-it is holding. A human command, the slash palette, goes to the Host's command
-runtime and is not held back either: that surface is how a visitor inspects or
-repairs a saturated deployment, and a plugin cannot tell which commands wake the
-model. A command that does wake it is counted by the same Host read, so the next
-question waits behind it as behind any other turn.
-
-Two properties are deliberate, and both come from the same fact — a prompt rides
-the native session RPC, which this plugin does not own:
-
-- the ceiling is a ceiling, not a lock. Two questions pressed in the same
-  instant can overshoot by one; the next read sees both and the stand settles
-  back. What the setting buys is the steady state.
-- an unreadable count sends the question. A deployment that cannot say how busy
-  it is has not earned the right to refuse a visitor.
+The scheduler compares each arriving turn's ceiling with the stand's total
+active turns. It reserves a place before a root agent takes its first step.
+At two active turns, a chat with a ceiling of two waits and one with a ceiling
+of ten can start. Delegated experts run within the place their root turn holds.
+The browser shows the waiting chat's queue position. Once a place opens, the
+server starts the request without a resend.
 
 ## Attachments
 

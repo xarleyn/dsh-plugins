@@ -31,6 +31,7 @@ export function QaRequestQueue(props: {
         <button
           type="button"
           className="dsh-qa-modal__primary"
+          data-testid="qa-request-queue-dismiss"
           onClick={props.onClose}
         >
           Понятно

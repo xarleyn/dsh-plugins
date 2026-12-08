@@ -131,7 +131,9 @@ export function StatusSection(props: StatusProps) {
         </p>
       ) : (
         <details className="msg-advanced" data-testid="safety-status-details">
-          <summary>All counters</summary>
+          <summary data-testid="safety-status-details-summary">
+            All counters
+          </summary>
           <div className="msg-advanced-content">
             <Stats
               testId="safety-status-detail-counters"

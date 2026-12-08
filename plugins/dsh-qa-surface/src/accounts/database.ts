@@ -33,6 +33,19 @@ import {
   type StoredStarters,
   type StoredUser,
 } from "./file.js";
+import {
+  type AccountRow,
+  attachOidcRefresh as storeOidcRefresh,
+  authenticateOidcSession,
+  deleteOidcRefresh as removeOidcRefresh,
+  oidcIdentityForUser as readOidcIdentity,
+  oidcRefreshToken as readOidcRefresh,
+  oidcSession as readOidcSession,
+  oidcSessionActive as isOidcSessionActive,
+  oidcSessionUser as readOidcSessionUser,
+  refreshOidcSession as extendOidcSession,
+  revokeOidcSession as deleteOidcSession,
+} from "./oidc-sessions.js";
 
 /** The token secret lives beside the schema version in the meta table. */
 const SECRET_KEY = "token_secret";
@@ -193,25 +206,21 @@ const MIGRATIONS: readonly SqliteMigration[] = [
   },
   removalJournalMigration,
   chatDeletionMigration,
+  {
+    version: 9,
+    up: `
+      ALTER TABLE qa_oidc_sessions ADD COLUMN chain_started_at INTEGER NOT NULL DEFAULT 0;
+      CREATE TABLE qa_oidc_refresh (
+        session_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        token_enc TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE INDEX qa_oidc_refresh_user ON qa_oidc_refresh(user_id);
+    `,
+  },
 ];
-
-interface AccountRow {
-  readonly id: string;
-  readonly email: string;
-  readonly display_name: string;
-  readonly role: string;
-  readonly disabled: number;
-  readonly token_version: number;
-  readonly created_at: string;
-  readonly last_login_at: string | null;
-  readonly password_salt: string;
-  readonly password_hash: string;
-  readonly profile_json: string | null;
-  readonly starters_json: string | null;
-  readonly qa_access_json: string | null;
-  /** Added by migration 3, so physically last. */
-  readonly notifications_json: string | null;
-}
 
 interface PasswordResetRow {
   readonly user_id: string;
@@ -519,53 +528,128 @@ export class QaAccountsDatabase {
     role: StoredUser["role"],
     sid: string,
     expiresAt: number,
+    chainStartedAt: number,
+    refreshToken?: string,
+    refreshExpiresAt?: number,
   ): StoredUser | undefined {
-    return this.storage.transaction(() => {
-      const row = this.storage.db
-        .prepare("SELECT * FROM qa_accounts WHERE id = ?")
-        .get(userId) as AccountRow | undefined;
-      if (!row || row.disabled) return undefined;
-      const version = row.token_version + (row.role !== role ? 1 : 0);
-      const lastLoginAt = new Date().toISOString();
-      this.storage.db
-        .prepare(
-          "UPDATE qa_accounts SET email = ?, display_name = ?, role = ?, token_version = ?, last_login_at = ? WHERE id = ?",
-        )
-        .run(email, displayName, role, version, lastLoginAt, userId);
-      this.storage.db
-        .prepare("DELETE FROM qa_oidc_sessions WHERE expires_at <= ?")
-        .run(Date.now());
-      this.storage.db
-        .prepare(
-          "INSERT INTO qa_oidc_sessions (id, user_id, expires_at) VALUES (?, ?, ?)",
-        )
-        .run(sid, userId, expiresAt);
-      return {
-        ...toUser(row),
-        email,
-        displayName,
-        role,
-        tokenVersion: version,
-        lastLoginAt,
-        authMethod: "oidc",
-      };
+    const result = authenticateOidcSession(this.storage, this.secret, {
+      userId,
+      email,
+      displayName,
+      role,
+      sid,
+      expiresAt,
+      chainStartedAt,
+      refreshToken,
+      refreshExpiresAt,
     });
+    if (!result) return undefined;
+    return {
+      ...toUser(result.row),
+      email,
+      displayName,
+      role,
+      tokenVersion: result.version,
+      lastLoginAt: result.lastLoginAt,
+      authMethod: "oidc",
+    };
   }
 
-  oidcSessionActive(id: string, userId: string): boolean {
-    return (
-      this.storage.db
-        .prepare(
-          "SELECT 1 FROM qa_oidc_sessions WHERE id = ? AND user_id = ? AND expires_at > ?",
-        )
-        .get(id, userId, Date.now()) !== undefined
+  /** One live OIDC session row, or undefined when it expired/was revoked. */
+  oidcSession(
+    id: string,
+    userId: string,
+  ): { readonly expiresAt: number; readonly chainStartedAt: number } | undefined {
+    return readOidcSession(this.storage, id, userId);
+  }
+
+  /** The user behind one session; used when a silent re-auth replaces it. */
+  oidcSessionUser(id: string): string | undefined {
+    return readOidcSessionUser(this.storage, id);
+  }
+
+  /** The signed provider identity attached to one QA account. */
+  oidcIdentityForUser(
+    userId: string,
+  ): { readonly issuer: string; readonly subject: string } | undefined {
+    return readOidcIdentity(this.storage, userId);
+  }
+
+  /** Store or rotate the provider refresh token for one session. */
+  attachOidcRefresh(
+    sessionId: string,
+    userId: string,
+    refreshToken: string,
+    expiresAt: number,
+  ): void {
+    storeOidcRefresh(
+      this.storage,
+      this.secret,
+      sessionId,
+      userId,
+      refreshToken,
+      expiresAt,
     );
   }
 
+  /** Decrypt the live provider refresh token for one session, or undefined. */
+  oidcRefreshToken(
+    sessionId: string,
+    userId: string,
+  ): { readonly token: string; readonly expiresAt: number } | undefined {
+    return readOidcRefresh(this.storage, this.secret, sessionId, userId);
+  }
+
+  /** Forget one provider refresh token; a later refresh falls back to the gate. */
+  deleteOidcRefresh(sessionId: string, userId: string): void {
+    removeOidcRefresh(this.storage, sessionId, userId);
+  }
+
+  /**
+   * Extend one live session after a provider refresh. The user row and the
+   * session row move in the same transaction; a role change bumps the token
+   * version so every token minted under the old role is invalidated.
+   */
+  refreshOidcSession(input: {
+    readonly sessionId: string;
+    readonly userId: string;
+    readonly email: string;
+    readonly displayName: string;
+    readonly role: StoredUser["role"];
+    readonly expiresAt: number;
+    readonly chainStartedAt: number;
+    readonly refreshToken?: string;
+    readonly refreshExpiresAt?: number;
+  }): StoredUser | undefined {
+    const result = extendOidcSession(this.storage, this.secret, {
+      sessionId: input.sessionId,
+      userId: input.userId,
+      email: input.email,
+      displayName: input.displayName,
+      role: input.role,
+      expiresAt: input.expiresAt,
+      chainStartedAt: input.chainStartedAt,
+      refreshToken: input.refreshToken,
+      refreshExpiresAt: input.refreshExpiresAt,
+    });
+    if (!result) return undefined;
+    return {
+      ...toUser(result.row),
+      email: input.email,
+      displayName: input.displayName,
+      role: input.role,
+      tokenVersion: result.version,
+      lastLoginAt: result.lastLoginAt,
+      authMethod: "oidc",
+    };
+  }
+
+  oidcSessionActive(id: string, userId: string): boolean {
+    return isOidcSessionActive(this.storage, id, userId);
+  }
+
   revokeOidcSession(id: string): void {
-    this.storage.db
-      .prepare("DELETE FROM qa_oidc_sessions WHERE id = ?")
-      .run(id);
+    deleteOidcSession(this.storage, id);
   }
 
   /**

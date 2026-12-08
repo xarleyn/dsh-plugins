@@ -4,6 +4,8 @@ import { qaStorageNamespace } from "../shared/session-key.js";
 export interface QaOidcBrowser {
   begin(start: QaOidcStart): void;
   takeHandoff(): { handoff: string; completionKey: string } | null;
+  /** A silent renewal Keycloak refused (login_required/interaction_required). */
+  takeError(): string | null;
   logout(url: string): void;
 }
 
@@ -36,6 +38,15 @@ export function createQaOidcBrowser(
         // Restricted storage refuses completion through the normal login gate.
       }
       return { handoff, completionKey: completionKey ?? "" };
+    },
+    takeError() {
+      const fragment = new URLSearchParams(browser.location.hash.slice(1));
+      const error = fragment.get("qa-oidc-error");
+      if (error === null) return null;
+      const url = new URL(browser.location.href);
+      url.hash = "";
+      browser.history.replaceState(browser.history.state, "", url.href);
+      return error;
     },
     logout(url) {
       const destination = new URL(url);

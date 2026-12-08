@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { Context } from "@deepseek-ai/cordis";
+import type { Agent } from "@deepseek-ai/dsh-agent";
+import type { ToolDefinition } from "@deepseek-ai/dsh-tools";
 import type { RemoteInvocation } from "@deepseek-ai/dsh-typert-protocol";
 import type { MemoryTable } from "../src/host/memory/shared.js";
 import type { DomainExpertsStorage } from "../src/host/storage.js";
@@ -70,20 +72,30 @@ function harnessOf(
     readonly qaSurface?: (
       sessionId: string,
     ) => { readonly userId: string } | undefined;
+    readonly toolAllowed?: () => boolean;
+    readonly agents?: readonly Agent[];
+    readonly beforeStart?: (ctx: Context) => void;
   } = {},
 ): Harness {
   const ctx = new Context();
   const registered: string[] = [];
+  const definitions = new Map<string, ToolDefinition>();
   ctx.provide("tools", {
-    register: (definition: { name: string }) => {
+    get: (name: string) => definitions.get(name),
+    register: (definition: ToolDefinition) => {
       registered.push(definition.name);
+      definitions.set(definition.name, definition);
       return () => {
+        definitions.delete(definition.name);
         const index = registered.indexOf(definition.name);
         if (index >= 0) registered.splice(index, 1);
       };
     },
   });
-  ctx.provide("agents", { get: () => undefined, list: () => [] });
+  ctx.provide("agents", {
+    get: () => undefined,
+    list: () => options.agents ?? [],
+  });
   ctx.provide("subagents", {
     getProvider: () => undefined,
     start: () => Promise.reject(new Error("no provider")),
@@ -94,12 +106,14 @@ function harnessOf(
   // Mounted only when the scenario asks for one: a deployment without the
   // accounts surface owns a single memory space, and that has to stay the
   // default rather than an accident of the fixture.
-  if (options.qaSurface !== undefined) {
+  if (options.qaSurface !== undefined || options.toolAllowed !== undefined) {
     ctx.provide("qaSurface", {
       principalForSession: options.qaSurface,
       principalForToken: () => undefined,
+      toolAllowedForAgent: options.toolAllowed,
     });
   }
+  options.beforeStart?.(ctx);
   const service = new DomainExpertsService(ctx, options.config ?? {});
   return { ctx, service, registered };
 }
@@ -120,6 +134,59 @@ const DEFINITION: DomainDefinition = {
 };
 
 describe("wiring: host contract", () => {
+  it("shadows the background schema on already running and resumed QA Research agents only", async () => {
+    let shared: Context["tools"] | undefined;
+    function makeAgent(preset: string, restricted = false) {
+      const tools = new Map<string, ToolDefinition>();
+      const admission = { when: undefined as (() => boolean) | undefined };
+      const agent = {
+        session: { header: { agentPreset: preset } },
+        ctx: {
+          tools: {
+            get: (name: string) => (restricted ? undefined : shared?.get(name)),
+            register: (
+              tool: ToolDefinition,
+              registration: { when: () => boolean },
+            ) => {
+              admission.when = registration.when;
+              tools.set(tool.name, tool);
+              return () => {
+                tools.delete(tool.name);
+              };
+            },
+          },
+        },
+      } as unknown as Agent;
+      return { agent, tools, admission };
+    }
+    const existing = makeAgent("qa-research");
+    const restored = makeAgent("qa-research");
+    const masked = makeAgent("qa-research", true);
+    const other = makeAgent("demo");
+    let roleAllowsTool = true;
+    const h = harnessOf({
+      agents: [existing.agent, other.agent],
+      toolAllowed: () => roleAllowsTool,
+      beforeStart: (ctx) => {
+        shared = ctx.tools;
+      },
+    });
+    await h.ctx.serial("agent/created", { agent: restored.agent } as never);
+    await h.ctx.serial("agent/created", { agent: masked.agent } as never);
+    for (const { tools, admission } of [existing, restored]) {
+      const expert = tools.get("domain_expert");
+      expect(expert?.parameters.properties).not.toHaveProperty("background");
+      expect(expert?.description).toContain(
+        "returns its result in the current turn",
+      );
+      expect(expert?.description).not.toMatch(/notification|background/u);
+      expect(admission.when?.()).toBe(true);
+    }
+    roleAllowsTool = false;
+    expect(restored.admission.when?.()).toBe(false);
+    expect(masked.tools.size).toBe(0);
+    expect(other.tools.size).toBe(0);
+  });
   it("registers itself as ctx.domainExperts and reaches the tool registry", () => {
     const harness = harnessOf();
     expect(harness.service.name).toBe("domainExperts");

@@ -18,7 +18,9 @@ const CREATED = [
 function created(
   answer: string,
   toolResult: string,
+  tool: { name?: string; meta?: unknown; isError?: boolean } = {},
 ): readonly ConversationNode[] {
+  const { name = "document_create", meta, isError = false } = tool;
   return [
     {
       kind: "user",
@@ -37,7 +39,7 @@ function created(
         {
           kind: "tool-call",
           callId: "call-1",
-          name: "document_create",
+          name,
           argsRaw: '{"formats":["docx"]}',
         },
       ],
@@ -47,12 +49,13 @@ function created(
       seq: 3,
       time: 30,
       callId: "call-1",
-      name: "document_create",
+      name,
       args: PartialArguments.fromText('{"formats":["docx"]}'),
       call: null,
       callTime: null,
       content: [{ type: "text", text: toolResult }],
-      isError: false,
+      meta,
+      isError,
       subCalls: [],
     },
     {
@@ -76,6 +79,63 @@ function answerOf(messages: readonly QaMessage[]) {
 }
 
 describe("transcript artifacts", () => {
+  it("offers a Markdown file created by the native write tool without a subsequent read", () => {
+    const nodes = created("Готово. `summary.md`", "Created file", {
+      name: "write",
+      meta: {
+        path: `${ROOT}/drafts/summary.md`,
+        operation: "create",
+        diffs: [],
+      },
+    });
+    const rows = projectTranscript(snapshot(legacy({ nodes })), {
+      workspaceRoot: ROOT,
+      showToolActivity: false,
+    });
+    expect(answerOf(rows).artifacts).toEqual([
+      {
+        path: "drafts/summary.md",
+        name: "summary.md",
+        format: "md",
+        bytes: null,
+      },
+    ]);
+  });
+
+  it("does not offer an unsuccessful write as a file", () => {
+    const nodes = created("Не удалось записать файл.", "Write refused", {
+      name: "write",
+      meta: { path: `${ROOT}/drafts/summary.md`, operation: "create" },
+      isError: true,
+    });
+    const rows = projectTranscript(snapshot(legacy({ nodes })), {
+      workspaceRoot: ROOT,
+    });
+    expect(answerOf(rows).artifacts).toBeUndefined();
+  });
+
+  it.each([
+    [
+      "write",
+      "<path>notes/summary.md</path>\n<type>file</type>\n<content>\nCreated file\n</content>",
+    ],
+    [
+      "str_replace_editor",
+      `New file created successfully at: ${ROOT}/notes/summary.md`,
+    ],
+  ])(
+    "recovers the exact output from a %s receipt without presentation metadata",
+    (name, output) => {
+      const nodes = created("Готово.", output, { name });
+      const rows = projectTranscript(snapshot(legacy({ nodes })), {
+        workspaceRoot: ROOT,
+      });
+      expect(answerOf(rows).artifacts).toMatchObject([
+        { path: "notes/summary.md" },
+      ]);
+    },
+  );
+
   it("shows a durable compound transfer on a short cold page without duplicating the user prompt", () => {
     const file = {
       format: "docx",

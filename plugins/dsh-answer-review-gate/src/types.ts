@@ -192,6 +192,7 @@ export interface ReviewInput {
   /** One bounded recovery attempt is starting for the same candidate. */
   readonly onRecovery?: () => void;
   readonly conversationContext?: string;
+  readonly connectorEvidence?: string;
   readonly primaryTools?: readonly string[];
   /**
    * Findings of the completed revision rounds of this user turn, oldest

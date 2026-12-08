@@ -199,12 +199,22 @@ describe("capture recovery and durable review status", () => {
     const h = harness([missing, missing]);
     expect(await h.run()).toBe("failure");
     expect(h.reviewExpertBounded).toHaveBeenCalledTimes(2);
-    expect(h.steer).toHaveBeenCalledTimes(1);
+    expect(h.steer).toHaveBeenCalledOnce();
     expect(h.receipts.map((r) => r.status)).toEqual([
       "reviewing",
       "recovering",
       "failure",
     ]);
+    const qualified = h.answer(
+      "File locks serialize journal writes. Independent verification did not complete.",
+    );
+    expect(await h.run()).toBe("failure");
+    expect(h.steer).toHaveBeenCalledOnce();
+    expect(h.reviewExpertBounded).toHaveBeenCalledTimes(2);
+    expect(h.receipts.at(-1)).toMatchObject({
+      status: "failure",
+      candidateSeq: qualified,
+    });
   });
 
   it.each(["aborted", "error"])(

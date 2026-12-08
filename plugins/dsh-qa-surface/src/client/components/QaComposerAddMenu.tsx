@@ -67,6 +67,7 @@ export function QaComposerAddMenu(props: Props) {
           id={id}
           ref={menu}
           role="menu"
+          data-testid="qa-composer-add-menu"
           aria-label="Добавить файл или источник"
           tabIndex={-1}
           className="dsh-qa-add-menu"
@@ -101,6 +102,7 @@ export function QaComposerAddMenu(props: Props) {
           <button
             type="button"
             role="menuitem"
+            data-testid="qa-composer-add-file"
             disabled={props.filesFull}
             onClick={() => {
               close();
@@ -121,6 +123,7 @@ export function QaComposerAddMenu(props: Props) {
                   key={entry.id}
                   type="button"
                   role="menuitem"
+                  data-testid="qa-composer-add-source"
                   onClick={() => select(entry)}
                 >
                   {entry.searchSource.label}

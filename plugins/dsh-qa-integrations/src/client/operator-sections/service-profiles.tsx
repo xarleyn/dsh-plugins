@@ -180,6 +180,7 @@ function ServiceProfilesField(props: {
             key={identity.key(row)}
             className="qai-op__profile"
             data-testid={`qa-integrations-service-access-profile-${index}`}
+            data-dsh-row-key={row.id}
           >
             <div className="qai-op__profile-head">
               <strong>{row.label || row.id || "новый профиль"}</strong>
@@ -187,6 +188,7 @@ function ServiceProfilesField(props: {
                 <input
                   className="qai-op__toggle"
                   type="checkbox"
+                  data-testid="qa-integrations-service-access-profile-enabled"
                   checked={row.enabled}
                   disabled={props.disabled}
                   onChange={(event) => {
@@ -198,6 +200,7 @@ function ServiceProfilesField(props: {
               <button
                 type="button"
                 className="qai-op__row-remove"
+                data-testid="qa-integrations-service-access-profile-remove"
                 disabled={props.disabled}
                 onClick={() => {
                   const removedStored = index < storedCount.current;
@@ -217,6 +220,7 @@ function ServiceProfilesField(props: {
                 <input
                   className="qai-op__input"
                   type="text"
+                  data-testid="qa-integrations-service-access-profile-id"
                   value={row.id}
                   placeholder="qa-gitlab-readonly"
                   disabled={props.disabled}
@@ -241,6 +245,7 @@ function ServiceProfilesField(props: {
                 <span className="qai-op__instance-key">провайдер</span>
                 <select
                   className="qai-op__input"
+                  data-testid="qa-integrations-service-access-profile-provider"
                   value={row.provider}
                   disabled={props.disabled}
                   onChange={(event) => {
@@ -259,6 +264,7 @@ function ServiceProfilesField(props: {
                 <input
                   className="qai-op__input"
                   type="text"
+                  data-testid="qa-integrations-service-access-profile-instance"
                   value={row.instance}
                   placeholder="corp"
                   disabled={props.disabled}
@@ -284,6 +290,7 @@ function ServiceProfilesField(props: {
                 <input
                   className="qai-op__input"
                   type="text"
+                  data-testid="qa-integrations-service-access-profile-label"
                   value={row.label}
                   placeholder="QA GitLab Read-only"
                   disabled={props.disabled}
@@ -309,6 +316,7 @@ function ServiceProfilesField(props: {
                 <input
                   className="qai-op__input"
                   type="text"
+                  data-testid="qa-integrations-service-access-profile-secret-file"
                   value={row.secretFile}
                   placeholder="/run/secrets/…"
                   disabled={props.disabled}
@@ -334,6 +342,7 @@ function ServiceProfilesField(props: {
                 <input
                   className="qai-op__input"
                   type="text"
+                  data-testid="qa-integrations-service-access-profile-secret-env"
                   value={row.secretEnv}
                   placeholder="QA_GITLAB_TOKEN"
                   disabled={props.disabled}

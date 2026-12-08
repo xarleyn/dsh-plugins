@@ -43,6 +43,7 @@ export function PrivacyFields({
       <label>
         <input
           type="checkbox"
+          data-testid="llm-provider-privacy-enabled"
           checked={value?.enabled ?? false}
           onChange={(event) =>
             change({ ...value, enabled: event.target.checked })
@@ -60,6 +61,7 @@ export function PrivacyFields({
           <label>
             Additional names and phrases (one per line)
             <textarea
+              data-testid="llm-provider-privacy-dictionary"
               rows={3}
               value={value.dictionary ?? ""}
               onChange={(event) => setText("dictionary", event.target.value)}
@@ -68,6 +70,7 @@ export function PrivacyFields({
           <label>
             Private dictionary environment variable
             <input
+              data-testid="llm-provider-privacy-dictionary-env"
               placeholder="DSH_PII_CLIENTS"
               value={value.dictionaryEnv ?? ""}
               onChange={(event) => setText("dictionaryEnv", event.target.value)}
@@ -80,6 +83,7 @@ export function PrivacyFields({
           <label>
             Custom masks (one per line)
             <textarea
+              data-testid="llm-provider-privacy-masks"
               rows={2}
               placeholder="INV-####"
               value={value.masks ?? ""}
@@ -93,6 +97,7 @@ export function PrivacyFields({
           <label>
             Try the rules on sample text
             <textarea
+              data-testid="llm-provider-privacy-sample"
               rows={2}
               maxLength={8192}
               value={sample}

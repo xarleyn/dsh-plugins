@@ -34,14 +34,17 @@ const SCOPES_LABEL = "Требуемые права";
 function HelpLink({
   link,
   className,
+  testId,
 }: {
   readonly link: { readonly url: string; readonly label: string };
   readonly className?: string;
+  readonly testId: string;
 }): ReactElement {
   return (
     <a
       {...(className === undefined ? {} : { className })}
       href={link.url}
+      data-testid={testId}
       target="_blank"
       rel="noopener noreferrer"
     >
@@ -68,7 +71,11 @@ export function CredentialHelpNote({
     if (link === undefined) return null;
     return (
       <p className={root}>
-        <HelpLink link={link} className="dsh-qa-integrations-help__link" />
+        <HelpLink
+          link={link}
+          className="dsh-qa-integrations-help__link"
+          testId="qa-integrations-credential-help-link"
+        />
       </p>
     );
   }
@@ -77,6 +84,7 @@ export function CredentialHelpNote({
       <button
         type="button"
         className="dsh-qa-integrations-help__trigger"
+        data-testid="qa-integrations-credential-help-toggle"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => {
@@ -125,9 +133,17 @@ export function CredentialHelpNote({
           {view.obtain === undefined && view.docs === undefined ? null : (
             <div className="dsh-qa-integrations-help__links">
               {view.obtain === undefined ? null : (
-                <HelpLink link={view.obtain} />
+                <HelpLink
+                  link={view.obtain}
+                  testId="qa-integrations-credential-help-obtain"
+                />
               )}
-              {view.docs === undefined ? null : <HelpLink link={view.docs} />}
+              {view.docs === undefined ? null : (
+                <HelpLink
+                  link={view.docs}
+                  testId="qa-integrations-credential-help-docs"
+                />
+              )}
             </div>
           )}
         </div>

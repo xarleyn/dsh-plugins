@@ -135,11 +135,13 @@ export const AuditComparison = memo(function AuditComparison(props: {
               text={baselineReport}
               filename="baseline-report.md"
               label="Download baseline report"
+              testId="audit-download-baseline-report"
             />
             <AuditDownload
               text={selectedReport}
               filename="selected-report.md"
               label="Download selected report"
+              testId="audit-download-selected-report"
             />
           </>
         ) : report.length === 0 ? (

@@ -125,6 +125,14 @@ approved addresses.
 
 ## Content adapters (Jira / Confluence)
 
+When QA Integrations protects a configured Confluence site with a space
+allowlist or a managed service credential, its native connector handles reads
+under that site's base URL. It resolves the QA user's authorized account and
+applies the site's space and resource policies. Generic authenticated fetch
+uses credentials from its own rules and refuses those targets before fetching
+content, including redirects. Other configured HTTP sources retain their
+own rules.
+
 Raw HTML from enterprise apps converts to Markdown with all the application
 chrome attached. A rule can instead select a **content adapter**: recognized
 URLs are re-fetched from the product's REST API through the same authenticated

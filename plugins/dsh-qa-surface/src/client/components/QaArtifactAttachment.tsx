@@ -32,8 +32,10 @@ export function QaArtifactAttachment({
   return (
     <div>
       {card(artifact)}
-      <details>
-        <summary>Предыдущие варианты ({earlier.length})</summary>
+      <details data-testid="qa-artifact-versions">
+        <summary data-testid="qa-artifact-versions-toggle">
+          Предыдущие варианты ({earlier.length})
+        </summary>
         <ol reversed>
           {earlier.map((file) => (
             <li key={file.path}>{card(file)}</li>

@@ -8,6 +8,7 @@ export function AuditDownload(props: {
   readonly text: string;
   readonly filename: string;
   readonly label: string;
+  readonly testId: string;
 }): ReactNode {
   function download() {
     const href = URL.createObjectURL(
@@ -20,7 +21,7 @@ export function AuditDownload(props: {
     window.setTimeout(() => URL.revokeObjectURL(href), 1_000);
   }
   return (
-    <button type="button" onClick={download}>
+    <button type="button" data-testid={props.testId} onClick={download}>
       {props.label}
     </button>
   );
@@ -41,6 +42,7 @@ export const AuditReportPane = memo(function AuditReportPane(props: {
         text={props.report}
         filename="REPORT.md"
         label="Download full report"
+        testId="audit-download-full-report"
       />
       <pre>{props.report.slice(0, MAX_PREVIEW_CHARACTERS)}</pre>
     </section>

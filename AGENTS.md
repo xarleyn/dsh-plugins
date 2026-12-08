@@ -1,5 +1,9 @@
 # Repository instructions
 
+## Native DSH tools
+
+- For the Rust source or build of `dsh-edit-distance`, `dsh-code-search`, `qa-archive-reader`, or `office-craft-mcp`, start at `../dsh-tools/README.md`. This plugin workspace packages the built `native/edit-distance.wasm` in `@yadsh/dsh-documents`.
+
 ## Verification before completion
 
 - Before finishing a task, run the checks relevant to the changed scope.

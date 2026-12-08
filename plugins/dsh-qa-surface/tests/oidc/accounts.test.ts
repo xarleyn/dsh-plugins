@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -54,20 +54,15 @@ describe("OIDC account storage and access boundaries", () => {
     expect(second.user.role).toBe("user");
   });
 
-  it("refuses automatic email linking and requires explicit operator attachment", () => {
+  it("attaches a verified corporate email to an existing account when provisioning is on", () => {
     const f = fixture();
     const local = f.store.register("reader@example.com", "synthetic-password");
     f.store.claimSessions(local.token, ["owned-chat"]);
-    expect(() => f.store.loginOidc(identity())).toThrow();
-    f.store.linkOidcIdentity(
-      local.user.email,
-      identity().issuer,
-      identity().subject,
-    );
-    expect(f.store.verifyToken(local.token)).toBeNull();
     const corporate = f.store.loginOidc(identity());
     expect(corporate.user.id).toBe(local.user.id);
+    expect(corporate.user.authMethod).toBe("oidc");
     expect(f.store.ownedSessionIds(corporate.token)).toContain("owned-chat");
+    expect(f.store.verifyToken(local.token)).toBeNull();
     expect(() =>
       f.store.login(local.user.email, "synthetic-password"),
     ).toThrow();
@@ -76,6 +71,63 @@ describe("OIDC account storage and access boundaries", () => {
     ).toThrow();
     f.store.requestPasswordReset(local.user.email);
     expect(f.store.passwordResetRequests()).toHaveLength(0);
+  });
+
+  it("encrypts the provider refresh token and extends the same session", () => {
+    const f = fixture();
+    const first = f.store.loginOidc({
+      ...identity(),
+      refreshToken: "synthetic-refresh-token",
+      refreshExpiresAt: Date.now() + 600_000,
+      chainStartedAt: Date.now() - 1_000,
+    });
+    const context = f.store.oidcRefreshContext(first.token);
+    expect(context).not.toBeNull();
+    expect(context?.refreshToken).toBe("synthetic-refresh-token");
+    expect(context?.subject).toBe(identity().subject);
+    expect(f.store.oidcSilentContext(first.token)).toMatchObject({
+      sessionId: context?.sessionId,
+    });
+    expect(
+      readFileSync(f.store.filePath).includes("synthetic-refresh-token"),
+    ).toBe(false);
+    const next = f.store.commitOidcRefresh(
+      context!,
+      {
+        email: identity().email,
+        displayName: "Renamed Reader",
+        role: "reviewer",
+        expiresAt: Date.now() + 300_000,
+      },
+      "synthetic-refresh-token-2",
+      Date.now() + 600_000,
+    );
+    expect(next.user.id).toBe(first.user.id);
+    expect(next.user.role).toBe("reviewer");
+    expect(f.store.verifyToken(next.token)).toBe(first.user.id);
+    expect(f.store.verifyToken(first.token)).toBeNull();
+    expect(f.store.oidcRefreshContext(next.token)?.refreshToken).toBe(
+      "synthetic-refresh-token-2",
+    );
+    f.store.logoutOidc(next.token);
+    expect(f.store.oidcRefreshContext(next.token)).toBeNull();
+  });
+
+  it("requires operator linking for an existing email when provisioning is off", () => {
+    const f = fixture();
+    f.store.register("reader@example.com", "synthetic-password");
+    expect(() =>
+      f.store.loginOidc({ ...identity(), autoProvision: false }),
+    ).toThrow();
+  });
+
+  it("refuses a second corporate identity for an already linked account", () => {
+    const f = fixture();
+    f.store.register("reader@example.com", "synthetic-password");
+    f.store.loginOidc(identity());
+    expect(() =>
+      f.store.loginOidc({ ...identity(), subject: "subject-2" }),
+    ).toThrow();
   });
 
   it("separates subjects and issuers even when they use the same email", () => {

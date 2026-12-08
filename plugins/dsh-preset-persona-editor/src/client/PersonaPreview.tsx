@@ -148,7 +148,9 @@ export function PersonaPreview(props: {
         className="preset-persona__details"
         data-testid="persona-preview-config"
       >
-        <summary>{strings.previewConfig}</summary>
+        <summary data-testid="persona-preview-config-toggle">
+          {strings.previewConfig}
+        </summary>
         <pre className="preset-persona__pre">
           {renderConfigBlock(document.persona, 4, "\n").trimEnd()}
         </pre>
@@ -159,7 +161,9 @@ export function PersonaPreview(props: {
           className="preset-persona__details"
           data-testid="persona-preview-sections"
         >
-          <summary>{strings.sectionsPreview}</summary>
+          <summary data-testid="persona-preview-sections-toggle">
+            {strings.sectionsPreview}
+          </summary>
           <pre className="preset-persona__pre">
             {renderSectionsList(document.sections, 4, "\n")}
           </pre>
@@ -170,7 +174,9 @@ export function PersonaPreview(props: {
         className="preset-persona__details"
         data-testid="persona-preview-composition"
       >
-        <summary>{strings.compositionTitle}</summary>
+        <summary data-testid="persona-preview-composition-toggle">
+          {strings.compositionTitle}
+        </summary>
         <p className="preset-persona__hint">{strings.compositionHint}</p>
         <pre className="preset-persona__pre">{document.source}</pre>
       </details>

@@ -46,6 +46,8 @@ export type QaAccountsErrorReason =
   | "memory-publish-unavailable"
   /** Expert memory is not reachable: no plugin composed it, or its store is down. */
   | "memory-unavailable"
+  | "invalid-maintenance"
+  | "maintenance-changed"
   /** The Host refused the memory edit itself, not who asked for it. */
   | "invalid-memory";
 

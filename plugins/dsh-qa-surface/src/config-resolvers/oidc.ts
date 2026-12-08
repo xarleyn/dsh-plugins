@@ -26,6 +26,60 @@ export function resolveOidc(input: QaSurfaceConfig): ResolvedQaOidcConfig {
     60,
     3600,
   );
+  const rawRenewal = raw?.renewal ?? {};
+  const renewal = { ...defaults.renewal, ...rawRenewal };
+  for (const key of [
+    "enabled",
+    "refresh",
+    "silent",
+    "rotateRefreshToken",
+  ] as const) {
+    if (typeof renewal[key] !== "boolean")
+      throw new TypeError(`accounts.oidc.renewal.${key} must be a boolean`);
+  }
+  assertIntInRange(
+    "accounts.oidc.renewal.leewaySeconds",
+    renewal.leewaySeconds,
+    30,
+    3600,
+  );
+  assertIntInRange(
+    "accounts.oidc.renewal.maxSessionSeconds",
+    renewal.maxSessionSeconds,
+    60,
+    604_800,
+  );
+  assertIntInRange(
+    "accounts.oidc.renewal.silentMaxAttempts",
+    renewal.silentMaxAttempts,
+    1,
+    10,
+  );
+  assertIntInRange(
+    "accounts.oidc.renewal.silentRetrySeconds",
+    renewal.silentRetrySeconds,
+    10,
+    3600,
+  );
+  if (renewal.enabled && !renewal.refresh && !renewal.silent) {
+    throw new TypeError(
+      "accounts.oidc.renewal requires refresh or silent when enabled",
+    );
+  }
+  const resolvedRenewal = Object.freeze({
+    enabled: renewal.enabled ?? defaults.renewal.enabled,
+    refresh: renewal.refresh ?? defaults.renewal.refresh,
+    silent: renewal.silent ?? defaults.renewal.silent,
+    leewaySeconds: renewal.leewaySeconds ?? defaults.renewal.leewaySeconds,
+    maxSessionSeconds:
+      renewal.maxSessionSeconds ?? defaults.renewal.maxSessionSeconds,
+    silentMaxAttempts:
+      renewal.silentMaxAttempts ?? defaults.renewal.silentMaxAttempts,
+    silentRetrySeconds:
+      renewal.silentRetrySeconds ?? defaults.renewal.silentRetrySeconds,
+    rotateRefreshToken:
+      renewal.rotateRefreshToken ?? defaults.renewal.rotateRefreshToken,
+  });
   if (value.enabled) {
     if (!input.accounts?.enabled)
       throw new TypeError("accounts.oidc requires accounts.enabled");
@@ -65,5 +119,5 @@ export function resolveOidc(input: QaSurfaceConfig): ResolvedQaOidcConfig {
       "accounts.localLogin=false requires accounts.oidc.enabled",
     );
   }
-  return Object.freeze(value);
+  return Object.freeze({ ...value, renewal: resolvedRenewal });
 }

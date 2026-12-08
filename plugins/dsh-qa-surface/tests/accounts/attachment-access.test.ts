@@ -1,9 +1,23 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QaAttachmentAccess } from "../../src/attachment-access.js";
-import { qaUserWorkspaceDenial } from "../../src/user-workspace.js";
+import {
+  qaSharedDocumentationAssetsRoot,
+  qaUserWorkspaceDenial,
+} from "../../src/user-workspace.js";
+import {
+  createDocumentTools,
+  DocumentRuntime,
+  resolveDocumentsConfig,
+} from "@yadsh/dsh-documents";
 
 const message = (ref: string) => ({
   type: "user/message",
@@ -45,8 +59,10 @@ function fixture() {
       name === "attachments"
         ? {
             root,
-            fileHostPath: (ref: string) => {
-              const file = files.get(ref);
+            fileHostPath: (ref: string | { attachmentId: string }) => {
+              const file = files.get(
+                typeof ref === "string" ? ref : ref.attachmentId,
+              );
               if (file === undefined) throw new Error("Unknown reference");
               return file;
             },
@@ -68,6 +84,181 @@ function fixture() {
 }
 
 describe("exact conversation attachment capabilities", () => {
+  it("uses a resumed image upload and a published docs image in document_create", async () => {
+    const f = fixture();
+    const objects = path.join(f.root, "objects", "ab");
+    const docs = path.join(f.root, "..", "docs");
+    const assetsRoot = path.join(docs, "_assets");
+    mkdirSync(objects, { recursive: true });
+    mkdirSync(assetsRoot, { recursive: true });
+    const upload = path.join(objects, "abcd");
+    const other = path.join(objects, "ef01");
+    const published = path.join(assetsRoot, "diagram.png");
+    const png = Buffer.from("89504e470d0a1a0a", "hex");
+    writeFileSync(upload, png);
+    writeFileSync(other, Buffer.concat([png, Buffer.from("other")]));
+    writeFileSync(published, Buffer.concat([png, Buffer.from("docs")]));
+    f.files.set("upload", upload);
+    f.files.set("other", other);
+    const context = {
+      get: (name: string) =>
+        name === "attachments"
+          ? {
+              root: f.root,
+              imageHostPath: (ref: string) => f.files.get(ref),
+            }
+          : f.ctx.get(name),
+    };
+    const imageMessage = (attachment: string) => ({
+      type: "user/message",
+      data: { content: [{ type: "image", attachment }] },
+    });
+    let shared: string[] = [docs];
+    const access = new QaAttachmentAccess(
+      context as never,
+      {
+        readEvents: async (id) =>
+          id === "owner" ? [imageMessage("upload")] : [],
+      },
+      () => qaSharedDocumentationAssetsRoot(docs, shared),
+    );
+    await access.admit({ id: "owner" });
+    await access.admit({
+      id: "other",
+      snapshotEvents: () => [imageMessage("other")],
+    });
+    access.observe("owner", [
+      { ...imageMessage("other"), type: "assistant/message" },
+    ]);
+    expect(access.files("owner")).toEqual([upload]);
+    expect(f.grants.get("owner")).toEqual([upload, assetsRoot]);
+    expect(qaSharedDocumentationAssetsRoot(docs, [f.work])).toBeUndefined();
+
+    const runtime = new DocumentRuntime({ config: resolveDocumentsConfig({}) });
+    const render = vi
+      .spyOn(runtime.providers.docx, "render")
+      .mockImplementation(async ({ assetsDir, outputPath, sourcePath }) => {
+        expect(readFileSync(path.join(assetsDir!, "abcd.png"))).toEqual(png);
+        expect(readFileSync(path.join(assetsDir!, "diagram.png"))).toEqual(
+          Buffer.concat([png, Buffer.from("docs")]),
+        );
+        expect(readFileSync(sourcePath, "utf8")).toContain(
+          "![Upload](assets/abcd.png)",
+        );
+        writeFileSync(outputPath, "fixture");
+        return {
+          path: outputPath,
+          size: 7,
+          sha256: "0".repeat(64),
+          backend: { provider: "pandoc" },
+          warnings: [],
+        };
+      });
+    const create = createDocumentTools({
+      runtime,
+      extraInputRoots: (id) => f.grants.get(id ?? "") ?? [],
+    }).find((tool) => tool.name === "document_create")!;
+    const args = {
+      content:
+        "![Upload](assets/figure-1.png)\n\n![Diagram](assets/diagram.png)",
+      formats: ["docx"],
+      assets: [
+        { id: "figure-1", path: upload },
+        { id: "diagram", path: published },
+      ],
+    };
+    const execute = (id: string) =>
+      create.execute(args, {
+        agent: { session: { header: { id, cwd: f.work } } },
+      } as never);
+    await expect(execute("owner")).resolves.toMatchObject({
+      files: [{ status: "created" }],
+    });
+    await expect(execute("other")).rejects.toMatchObject({
+      code: "PATH_NOT_ALLOWED",
+    });
+    shared = [];
+    access.observe("owner", []);
+    await expect(execute("owner")).rejects.toMatchObject({
+      code: "PATH_NOT_ALLOWED",
+    });
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a downloaded workbook by its exact path and restores the grant only in its owning chat", async () => {
+    const f = fixture();
+    const access = new QaAttachmentAccess(f.ctx as never);
+    const runtime = new DocumentRuntime({ config: resolveDocumentsConfig({}) });
+    const template = await runtime.createSpreadsheet(
+      { filename: "fixture.xlsx", sheets: [{ name: "Данные", rows: [[23]] }] },
+      { workspaceRoot: f.work },
+    );
+    const bytes = readFileSync(template.files[0]!.path);
+    const name = "Демо отчёт.xlsx";
+    const file = path.join(f.root, name);
+    writeFileSync(file, bytes);
+    f.files.set("workbook", file);
+    await access.admit({ id: "owner" });
+    await access.admit({ id: "other" });
+    expect(access.grantFile("owner", file)).toBe(file);
+    const receipt = {
+      type: "tool/result",
+      data: {
+        meta: {
+          qaDownloadedFile: {
+            sessionId: "owner",
+            attachment: {
+              attachmentId: "workbook",
+              name,
+              bytes: bytes.byteLength,
+            },
+          },
+        },
+        message: { isError: false },
+      },
+    };
+    const inspect = createDocumentTools({
+      runtime,
+      extraInputRoots: (sessionId) => f.grants.get(sessionId ?? "") ?? [],
+    }).find((tool) => tool.name === "spreadsheet_inspect")!;
+    const read = (id: string, input = file) =>
+      inspect.execute({ file: input }, {
+        signal: new AbortController().signal,
+        agent: { session: { header: { id, cwd: f.work } } },
+      } as never);
+    expect(await read("owner")).toMatchObject({
+      sheets: [{ name: "Данные", rows: 1 }],
+    });
+    access.revoke("owner");
+    await access.admit({ id: "owner", snapshotEvents: () => [receipt] });
+    expect(await read("owner")).toMatchObject({ sheets: [{ name: "Данные" }] });
+    access.observe("other", [
+      receipt,
+      {
+        type: "tool/result",
+        data: { message: { content: [{ type: "text", text: file }] } },
+      },
+    ]);
+    access.observe("owner", [
+      {
+        type: "tool/result",
+        data: {
+          message: {
+            content: [{ type: "text", text: f.files.get("foreign") }],
+          },
+        },
+      },
+    ]);
+    await expect(read("owner", f.files.get("foreign"))).rejects.toMatchObject({
+      code: "FILE_NOT_FOUND",
+    });
+    await expect(read("other")).rejects.toMatchObject({
+      code: "FILE_NOT_FOUND",
+    });
+    await expect(
+      read("owner", path.join(f.root, "missing.xlsx")),
+    ).rejects.toMatchObject({ code: "FILE_NOT_FOUND" });
+  });
   it("preserves accepted own files, excludes other accounts and raw paths, and inherits only the admitted scope", async () => {
     const f = fixture();
     const access = new QaAttachmentAccess(f.ctx as never);

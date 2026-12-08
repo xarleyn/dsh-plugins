@@ -153,6 +153,7 @@ export function createRequestUserFormTool(
           ? await project(outcome, String(exec.agent?.session.id ?? ""))
           : outcome;
       exec.signal.throwIfAborted();
+      if (outcome.status === "paused") exec.concludeTurn();
       return z.json().parse(result);
     },
   });

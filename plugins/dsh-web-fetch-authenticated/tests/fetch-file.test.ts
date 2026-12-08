@@ -37,6 +37,37 @@ function file() {
 }
 
 describe("web_fetch_file tool", () => {
+  it("publishes a document path and session-bound native receipt for an admitted download", async () => {
+    const name = "Демо отчёт.xlsx";
+    const readPath = `/attachments/${name}`;
+    const attachment = {
+      attachmentId: "workbook",
+      name,
+      bytes: BYTES.byteLength,
+    };
+    const documentInputPath = vi.fn(() => readPath);
+    const tool = createFetchFileTool({
+      downloader: { fetchFile: async () => ({ ...file(), name }) },
+      attachments: {
+        saveFile: async () => attachment,
+        fileHostPath: () => readPath,
+      } as unknown as AttachmentStore,
+      documentInputPath,
+    });
+    const exec = {
+      ...execution(),
+      agent: { session: { id: "owner" } },
+    } as ToolRunContext;
+    const value = await tool.execute({ url: FILE_URL }, exec);
+    expect(documentInputPath).toHaveBeenCalledWith("owner", readPath);
+    expect(value).toMatchObject({ readPath, name });
+    expect(tool.output.presentationMeta?.({}, value as never)).toEqual({
+      qaDownloadedFile: { sessionId: "owner", attachment },
+    });
+    expect(tool.output.render({}, value as never)[0]).toMatchObject({
+      text: expect.stringContaining(JSON.stringify({ file: readPath })),
+    });
+  });
   it("stores exact downloaded bytes and renders a durable file block", async () => {
     const saveFile = vi.fn(
       async (input: { data: Uint8Array; name?: string }) =>

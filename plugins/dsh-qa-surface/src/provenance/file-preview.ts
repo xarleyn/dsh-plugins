@@ -39,8 +39,8 @@ export interface QaSourceFilePreviewRequest {
    */
   readonly cwd: string;
   /**
-   * Whether one canonical path is evidence of the attested chat. The preview
-   * never browses: it opens exactly the files the bundle already recorded.
+   * Whether one canonical path was cited or found by a recorded file search
+   * in the attested chat. The preview only opens files the bundle recorded.
    */
   readonly isEvidence: (canonicalPath: string) => boolean;
   /**

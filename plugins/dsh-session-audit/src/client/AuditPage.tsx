@@ -150,13 +150,18 @@ function SessionAuditPage(props: AuditPageProps): ReactNode {
         {entries.length > 1 ? (
           <AuditPicker
             label="Audit version"
+            testId="audit-version-picker"
             emptyLabel="Current audit (latest)"
             entries={entries}
             selected={pinned?.auditId ?? ""}
             onSelect={setSelectedId}
           />
         ) : null}
-        <button type="button" onClick={history.reload}>
+        <button
+          type="button"
+          data-testid="audit-refresh-history"
+          onClick={history.reload}
+        >
           Refresh audits
         </button>
         {history.error === null ? null : (
@@ -215,6 +220,7 @@ function SessionAuditPage(props: AuditPageProps): ReactNode {
               ) : (
                 <AuditPicker
                   label="Baseline audit"
+                  testId="audit-baseline-picker"
                   emptyLabel="Select a baseline"
                   entries={entries.filter(
                     (entry) => entry.auditId !== value.auditId,
@@ -270,6 +276,7 @@ function LargeAnalysis({ text }: { readonly text: string }): ReactNode {
         text={text}
         filename="analysis.json"
         label="Download full analysis"
+        testId="audit-download-full-analysis"
       />
     </div>
   );

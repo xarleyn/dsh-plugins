@@ -72,7 +72,11 @@ function ThresholdEditor({
   readonly onRemove: () => void;
 }) {
   return (
-    <fieldset className="qa-card-loop-threshold" disabled={disabled}>
+    <fieldset
+      className="qa-card-loop-threshold"
+      data-testid={`qa-settings-tool-loop-threshold-row${threshold.id}`}
+      disabled={disabled}
+    >
       <legend>Порог</legend>
       <div className="qa-card-loop-fields">
         <label className="qa-card-field">
@@ -80,6 +84,7 @@ function ThresholdEditor({
           <input
             className="qa-card-control"
             type="number"
+            data-testid="qa-settings-tool-loop-threshold-calls"
             min={2}
             max={TOOL_LOOP_LIMITS.calls}
             value={Number.isNaN(threshold.calls) ? "" : threshold.calls}
@@ -93,6 +98,7 @@ function ThresholdEditor({
         </label>
         <SelectField
           label="Действие"
+          testId="qa-settings-tool-loop-threshold-action"
           value={threshold.action}
           disabled={disabled}
           options={ACTIONS}
@@ -108,6 +114,7 @@ function ThresholdEditor({
         <span>Сообщение ассистенту</span>
         <textarea
           className="qa-card-control"
+          data-testid="qa-settings-tool-loop-threshold-message"
           rows={2}
           maxLength={TOOL_LOOP_LIMITS.message}
           value={threshold.message}
@@ -119,6 +126,7 @@ function ThresholdEditor({
       <ResetButton
         disabled={disabled}
         label="Удалить порог"
+        testId="qa-settings-tool-loop-threshold-remove"
         onClick={onRemove}
       />
     </fieldset>
@@ -140,9 +148,12 @@ function RuleEditor({
   return (
     <details
       className="qa-card-advanced qa-card-loop-rule"
+      data-testid={`qa-settings-tool-loop-rule-row${rule.id}`}
       open={rule.openOnAdd}
     >
-      <summary>{rule.tool || "Новый инструмент"}</summary>
+      <summary data-testid="qa-settings-tool-loop-rule-summary">
+        {rule.tool || "Новый инструмент"}
+      </summary>
       <fieldset
         className="qa-card-advanced-content qa-card-loop-editor"
         disabled={disabled}
@@ -152,6 +163,7 @@ function RuleEditor({
           <span>Имя инструмента</span>
           <input
             className="qa-card-control"
+            data-testid="qa-settings-tool-loop-rule-tool"
             maxLength={TOOL_LOOP_LIMITS.toolName}
             value={rule.tool}
             onChange={(event) =>
@@ -164,6 +176,7 @@ function RuleEditor({
           <input
             className="qa-card-control"
             type="number"
+            data-testid="qa-settings-tool-loop-rule-difference"
             min={0}
             max={100}
             value={
@@ -213,6 +226,7 @@ function RuleEditor({
             ref={addThreshold}
             type="button"
             className="qa-card-btn"
+            data-testid="qa-settings-tool-loop-threshold-add"
             disabled={
               disabled || rule.thresholds.length >= TOOL_LOOP_LIMITS.thresholds
             }
@@ -236,6 +250,7 @@ function RuleEditor({
           <ResetButton
             disabled={disabled}
             label="Удалить правило"
+            testId="qa-settings-tool-loop-rule-remove"
             onClick={onRemove}
           />
         </div>
@@ -337,6 +352,7 @@ export function ToolLoopSection(
           ref={addRule}
           type="button"
           className="qa-card-btn"
+          data-testid="qa-settings-tool-loop-rule-add"
           disabled={disabled || rows.length >= TOOL_LOOP_LIMITS.rules}
           onClick={() =>
             edit([
@@ -361,6 +377,7 @@ export function ToolLoopSection(
             <button
               type="button"
               className="qa-card-btn"
+              data-testid="qa-settings-tool-loop-save"
               disabled={disabled || stale}
               onClick={() => {
                 void save();
@@ -371,6 +388,7 @@ export function ToolLoopSection(
             <ResetButton
               disabled={saving}
               label="Отменить изменения"
+              testId="qa-settings-tool-loop-discard"
               onClick={() => {
                 setDraft(undefined);
                 setIssue(undefined);

@@ -29,6 +29,8 @@ describe("attached documents note", () => {
     expect(text).toContain("spreadsheet skill");
     expect(text).toContain("private workflow first");
     expect(text).toContain("files/<shard>/<sha>/<name>");
+    expect(text).toContain("document_create.assets");
+    expect(text).toContain("document_create.referenceDocx");
     expect(text).toContain("verified filename");
     expect(await step(session)).toEqual([]);
   });

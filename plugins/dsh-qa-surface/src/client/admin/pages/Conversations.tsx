@@ -547,7 +547,9 @@ function RuntimeFacts(props: { readonly detail: QaConversationDetail }) {
       </dl>
       {tools.length === 0 ? null : (
         <details data-testid="qa-admin-conversation-tools">
-          <summary>Инструменты разговора ({tools.length})</summary>
+          <summary data-testid="qa-admin-conversation-tools-summary">
+            Инструменты разговора ({tools.length})
+          </summary>
           <p
             className="dsh-qa-admin__mono"
             data-testid="qa-admin-conversation-tools-list"
@@ -558,7 +560,9 @@ function RuntimeFacts(props: { readonly detail: QaConversationDetail }) {
       )}
       {skills.length === 0 ? null : (
         <details data-testid="qa-admin-conversation-skills">
-          <summary>Навыки разговора ({skills.length})</summary>
+          <summary data-testid="qa-admin-conversation-skills-summary">
+            Навыки разговора ({skills.length})
+          </summary>
           <p
             className="dsh-qa-admin__mono"
             data-testid="qa-admin-conversation-skills-list"

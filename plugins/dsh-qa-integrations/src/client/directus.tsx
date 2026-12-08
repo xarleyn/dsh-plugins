@@ -79,6 +79,7 @@ export function DirectusCard({
               <input
                 className="dsh-qa-integrations__input"
                 type="password"
+                data-testid="qa-integrations-directus-credential-input"
                 autoComplete="new-password"
                 value={state.credential}
                 disabled={state.busy}
@@ -91,6 +92,7 @@ export function DirectusCard({
               <button
                 className="dsh-qa-integrations__button dsh-qa-integrations__button--primary"
                 type="button"
+                data-testid="qa-integrations-directus-connect"
                 disabled={state.busy || state.credential.trim() === ""}
                 onClick={state.save}
               >
@@ -100,6 +102,7 @@ export function DirectusCard({
                 <button
                   className="dsh-qa-integrations__button"
                   type="button"
+                  data-testid="qa-integrations-directus-credential-cancel"
                   disabled={state.busy}
                   onClick={state.cancelCredential}
                 >

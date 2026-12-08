@@ -65,12 +65,18 @@ export function DeleteUserDialog(props: {
       onClose={close}
       footer={
         <>
-          <button type="button" disabled={busy} onClick={close}>
+          <button
+            type="button"
+            data-testid="qa-admin-delete-user-cancel"
+            disabled={busy}
+            onClick={close}
+          >
             Отмена
           </button>
           <button
             type="button"
             className="dsh-qa-admin__confirm-delete"
+            data-testid="qa-admin-delete-user-confirm"
             disabled={busy}
             onClick={() => void remove()}
           >
@@ -106,6 +112,7 @@ export function DeleteUserDialog(props: {
           <label>
             <input
               type="checkbox"
+              data-testid="qa-admin-delete-user-purge"
               disabled={busy}
               checked={purge}
               aria-describedby="qa-delete-user-hint"

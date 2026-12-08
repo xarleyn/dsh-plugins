@@ -1,4 +1,5 @@
 import type { Context } from "@deepseek-ai/cordis";
+import type { Agent } from "@deepseek-ai/dsh-agent";
 // Type anchor only: the loader owns the `loader/volatile-update` event this
 // plugin listens to, and ships no runtime value this entry would import.
 import type {} from "@deepseek-ai/cordis-plugin-loader";
@@ -65,6 +66,7 @@ import { createFilesystemProvider } from "./host/scopes/filesystem.js";
 import { ScopeProviderRegistry } from "./host/scopes/registry.js";
 import { domainExpertsSpec } from "./host/storage.js";
 import type { ToolDependencies } from "./host/tools/shared.js";
+import { createDomainExpertTool } from "./host/tools/domain-expert.js";
 import { WorkerRegistry } from "./host/workers/registry.js";
 import {
   accepted,
@@ -144,6 +146,8 @@ export class DomainExpertsService extends TypertRemoteService {
   private readonly executionAudit: ExecutionAuditArchive;
   private readonly tracker = new RunTracker();
   private readonly tools: Map<string, ToolDefinition>;
+  private readonly foregroundTool: ToolDefinition;
+  private readonly foregroundDisposers = new Map<Agent, () => void>();
   private toolDisposers: (() => void)[] = [];
   private readonly stores: CatalogStores;
   private readonly memoryTable = deferredMemoryTable(() =>
@@ -208,8 +212,29 @@ export class DomainExpertsService extends TypertRemoteService {
       surface: () => ctx.get("qaSurface"),
       config: () => this.config(),
     });
-    this.tools = expertToolDefinitions(this.toolDependencies());
+    const toolDependencies = this.toolDependencies();
+    this.tools = expertToolDefinitions(toolDependencies);
+    this.foregroundTool = createDomainExpertTool(toolDependencies, true);
     this.applyEnabled();
+    ctx.on(
+      "agent/created",
+      ({ agent }) => {
+        this.bindResearchExpert(agent);
+      },
+      { global: true },
+    );
+    ctx.on(
+      "agent/disposed",
+      ({ agent }) => {
+        this.foregroundDisposers.get(agent)?.();
+        this.foregroundDisposers.delete(agent);
+      },
+      { global: true },
+    );
+    ctx.effect(
+      () => () => this.clearForegroundTools(),
+      "domain-experts.foreground-tools",
+    );
 
     /*
      * There is no settings section to install any more: a field is editable live
@@ -271,6 +296,48 @@ export class DomainExpertsService extends TypertRemoteService {
     if (next === undefined) return;
     this.toolAvailability = next.available;
     this.toolDisposers = next.disposers;
+    if (next.available)
+      for (const agent of this.ctx.get("agents")?.list() ?? [])
+        this.bindResearchExpert(agent);
+    else this.clearForegroundTools();
+  }
+
+  private bindResearchExpert(agent: Agent): void {
+    if (
+      !this.toolAvailability ||
+      agent.session.header.agentPreset !== "qa-research" ||
+      this.foregroundDisposers.has(agent)
+    )
+      return;
+    if (
+      agent.ctx.tools.get(this.foregroundTool.name, agent) !==
+      this.tools.get(this.foregroundTool.name)
+    )
+      return;
+    const surface = () =>
+      this.ctx.get("qaSurface") as
+        | {
+            toolAllowedForAgent?: (
+              agent: Agent,
+              name: string,
+            ) => boolean | undefined;
+          }
+        | undefined;
+    this.foregroundDisposers.set(
+      agent,
+      agent.ctx.tools.register(this.foregroundTool, {
+        // Scoped definitions bypass inherited masks. Preserve the QA admission
+        // decision when it changes after the agent has been materialized.
+        when: () =>
+          surface()?.toolAllowedForAgent?.(agent, this.foregroundTool.name) !==
+          false,
+      }),
+    );
+  }
+
+  private clearForegroundTools(): void {
+    for (const dispose of this.foregroundDisposers.values()) dispose();
+    this.foregroundDisposers.clear();
   }
 
   private toolDependencies(): ToolDependencies {

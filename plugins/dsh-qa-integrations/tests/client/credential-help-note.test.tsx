@@ -36,16 +36,14 @@ const LINK_ONLY: CredentialHelp = Object.freeze({
 });
 
 /**
- * What a rendered note says, with the two differences this pair is allowed to have
- * removed: the class names (the copy dresses its own block) and the disclosure glyph
- * (the kit's is the card shell's inline chevron, which this bundle may not carry).
- * The `useId` values differ between two mounts, so they go too.
+ * Read the content independently of the card styles, disclosure icons, test
+ * selectors, and `useId` values assigned on each mount.
  */
 function content(html: string): string {
   return html
     .replace(/<svg[\s\S]*?<\/svg>/gu, "")
     .replace(/<span[^>]*__chevron[^>]*><\/span>/gu, "")
-    .replace(/\s(?:class|id|aria-controls)="[^"]*"/gu, "")
+    .replace(/\s(?:class|id|aria-controls|data-testid)="[^"]*"/gu, "")
     .replace(/\s+/gu, " ")
     .trim();
 }

@@ -7,6 +7,7 @@ import { QaAuthGate } from "../../src/client/components/QaAuthGate.js";
 import { QaRouteController } from "../../src/client/QaRouteController.js";
 import { resolveConfig } from "../../src/resolve-config.js";
 import {
+  TOKEN_KEY,
   remote,
   session,
   storage,
@@ -28,6 +29,11 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
   window.sessionStorage.clear();
 });
+
+/** A browser-side JWT shape; the client schedules from exp and never verifies. */
+function clientToken(exp: number): string {
+  return `v1.${Buffer.from(JSON.stringify({ uid: "u-1", exp, ver: 0, sid: "s-1" })).toString("base64url")}.signature`;
+}
 
 describe("QA OIDC browser lifecycle", () => {
   it("stores proof before redirect and refuses insecure destinations", () => {
@@ -71,6 +77,14 @@ describe("QA OIDC browser lifecycle", () => {
     routes.dispose();
   });
 
+  it("scrubs a silent re-auth refusal fragment before showing the gate", () => {
+    window.history.replaceState(null, "", "/qa#qa-oidc-error=login_required");
+    const browser = createQaOidcBrowser(window, () => config);
+    expect(browser.takeError()).toBe("login_required");
+    expect(window.location.hash).toBe("");
+    expect(browser.takeError()).toBeNull();
+  });
+
   it("completes corporate sign-in through the normal account lifecycle", async () => {
     const api = remote({
       accountsOidcComplete: vi.fn(async () => session("oidc-session")),
@@ -78,6 +92,7 @@ describe("QA OIDC browser lifecycle", () => {
     const browser = {
       begin: vi.fn(),
       logout: vi.fn(),
+      takeError: () => null,
       takeHandoff: vi.fn(() => ({
         handoff: "synthetic-handoff",
         completionKey: "synthetic-proof",
@@ -96,6 +111,54 @@ describe("QA OIDC browser lifecycle", () => {
     );
     expect(accounts.getSnapshot().stage).toBe("authed");
     expect(api.accountsWhoami).not.toHaveBeenCalled();
+    accounts.dispose();
+  });
+
+  it("refreshes the QA token before expiry when renewal is enabled", async () => {
+    vi.useFakeTimers();
+    const renewalConfig = resolveConfig({
+      accounts: {
+        enabled: true,
+        oidc: {
+          enabled: true,
+          issuer: "https://id.example.corp/realms/demo",
+          clientId: "qa-surface",
+          redirectUri: "https://qa.example.corp/qa/oidc/callback",
+          renewal: {
+            enabled: true,
+            refresh: true,
+            silent: false,
+            leewaySeconds: 60,
+            maxSessionSeconds: 3600,
+          },
+        },
+      },
+    });
+    const original = clientToken(Math.floor((Date.now() + 120_000) / 1000));
+    const next = clientToken(Math.floor((Date.now() + 300_000) / 1000));
+    const store = storage();
+    store.setItem(TOKEN_KEY, original);
+    const refresh = vi.fn(async () => session(next));
+    const api = remote({
+      accountsWhoami: vi.fn(async () => ({
+        ok: true as const,
+        value: {
+          authenticated: true as const,
+          user: session("x").value.user,
+        },
+      })),
+      accountsOidcRefresh: refresh,
+    });
+    const accounts = new QaAccountsController({
+      remote: api,
+      storage: store,
+      config: () => renewalConfig,
+    });
+    await accounts.start();
+    expect(accounts.getSnapshot().stage).toBe("authed");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(refresh).toHaveBeenCalledWith(original);
+    expect(store.getItem(TOKEN_KEY)).toBe(next);
     accounts.dispose();
   });
 
@@ -133,6 +196,7 @@ describe("QA OIDC browser lifecycle", () => {
     const browser = {
       begin: vi.fn(),
       logout: vi.fn(),
+      takeError: () => null,
       takeHandoff: () => null,
     };
     const accounts = new QaAccountsController({
@@ -201,6 +265,7 @@ describe("QA OIDC browser lifecycle", () => {
     const browser = {
       begin: vi.fn(),
       logout: vi.fn(),
+      takeError: () => null,
       takeHandoff: () => null,
     };
     const accounts = new QaAccountsController({

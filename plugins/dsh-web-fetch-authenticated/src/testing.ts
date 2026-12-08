@@ -34,6 +34,7 @@ import * as errors from "./errors.js";
 export interface TesterDeps {
   readonly configSource: () => WebFetchAuthConfig;
   readonly credentials: CredentialResolver;
+  readonly requireConnector?: (url: URL) => void;
 }
 
 /** Preview length of the tester's sanitized response snippet. */
@@ -200,9 +201,11 @@ export async function testRule(
   }
 
   try {
+    deps.requireConnector?.(url);
     const adapterContext = {
       rule,
       rules: config.rules,
+      requireConnector: deps.requireConnector,
       globals: {
         maxUrlLength: DEFAULT_MAX_URL_LENGTH,
         userAgent: testerUserAgent(),

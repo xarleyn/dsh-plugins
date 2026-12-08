@@ -10,6 +10,7 @@ export function AuditPicker(props: {
   readonly entries: readonly AuditSummaryValue[];
   readonly selected: string;
   readonly onSelect: (id: string) => void;
+  readonly testId: string;
 }): ReactNode {
   const [page, setPage] = useState(0);
   const lastPage = Math.max(0, Math.ceil(props.entries.length / PAGE_SIZE) - 1);
@@ -24,10 +25,11 @@ export function AuditPicker(props: {
   if (selected !== undefined && !visible.includes(selected))
     visible.unshift(selected);
   return (
-    <div className="dsh-audit-picker">
+    <div className="dsh-audit-picker" data-testid={props.testId}>
       <label>
         {props.label}
         <select
+          data-testid={`${props.testId}-select`}
           value={props.selected}
           onChange={(event) => props.onSelect(event.currentTarget.value)}
         >
@@ -49,6 +51,7 @@ export function AuditPicker(props: {
         >
           <button
             type="button"
+            data-testid={`${props.testId}-newer`}
             disabled={index === 0}
             onClick={() => setPage(index - 1)}
           >
@@ -59,6 +62,7 @@ export function AuditPicker(props: {
           </span>
           <button
             type="button"
+            data-testid={`${props.testId}-older`}
             disabled={index === lastPage}
             onClick={() => setPage(index + 1)}
           >

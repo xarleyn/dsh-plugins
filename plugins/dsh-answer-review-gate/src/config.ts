@@ -18,10 +18,16 @@ import {
 } from "./reviewer-tools.js";
 
 import type { WorkbookReviewRoute } from "./private-workbook-review.js";
+import type { ConnectorEvidenceRule } from "./adapters/connector-evidence.js";
 
 /** Raw user-facing configuration. */
 export interface AnswerReviewGateConfig {
   readonly workbookReview?: WorkbookReviewRoute | null;
+  readonly connectorEvidence?: {
+    origin: string;
+    jiraProjects?: string[];
+    confluenceSpaces?: string[];
+  }[];
   /** Master switch; when false the gate registers no listeners at all. */
   readonly enabled?: boolean;
   readonly reviewer?: {
@@ -139,6 +145,7 @@ export function snapshotAnswerReviewGateConfig(
 /** Fully defaulted, clamped configuration used by the gate. */
 export interface ResolvedAnswerReviewGateConfig {
   readonly workbookReview?: WorkbookReviewRoute | null;
+  readonly connectorEvidence?: readonly ConnectorEvidenceRule[];
   readonly enabled: boolean;
   readonly reviewer: {
     readonly backend: "domain-expert" | "subagent";
@@ -270,6 +277,19 @@ export function resolveAnswerReviewGateConfig(
   return {
     enabled: entry.enabled !== false,
     ...(entry.workbookReview ? { workbookReview: entry.workbookReview } : {}),
+    ...(entry.connectorEvidence?.length
+      ? {
+          connectorEvidence: entry.connectorEvidence.map((rule) => ({
+            origin: rule.origin.trim().replace(/\/$/u, ""),
+            jiraProjects: cleanList(rule.jiraProjects).map((key) =>
+              key.toUpperCase(),
+            ),
+            confluenceSpaces: cleanList(rule.confluenceSpaces).map((key) =>
+              key.toUpperCase(),
+            ),
+          })),
+        }
+      : {}),
     reviewer: {
       backend: oneOf(
         reviewer.backend,
@@ -356,6 +376,19 @@ export const AnswerReviewGateConfigSchema: z<
         z.const(null),
       ])
       .default(null),
+    connectorEvidence: z
+      .array(
+        z.object({
+          origin: z.string().default(""),
+          jiraProjects: z.array(z.string()).default([]),
+          confluenceSpaces: z.array(z.string()).default([]),
+        }),
+      )
+      .default([])
+      .description(
+        "Exact HTTPS origins and Jira projects or Confluence spaces whose results may be delegated to the configured reviewer. Empty by default. Keep protected projects and spaces out of this list.",
+      )
+      .volatile(),
     enabled: z
       .boolean()
       .default(true)

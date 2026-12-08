@@ -659,7 +659,7 @@ export function JevCompactionCard({
           </section>
 
           <details className="jevc-details" data-testid="jevc-advanced">
-            <summary>Advanced</summary>
+            <summary data-testid="jevc-advanced-toggle">Advanced</summary>
             <div className="jevc-details-body">
               <NumberField
                 testId="jevc-timeout"

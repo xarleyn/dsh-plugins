@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { resolve } from "node:path";
 import { QaApprovalGate } from "../../src/approvals.js";
 import {
   QA_FILE_DELETE_ASK_REASON,
   QA_FILE_DELETE_DELEGATED_DENY_REASON,
+  QA_FILE_DELETE_INTENT_DENY_REASON,
   QaFileDeleteGate,
 } from "../../src/qa-tools/file-delete-gate.js";
 import { QaSessionOwnership } from "../../src/session-ownership.js";
@@ -46,22 +48,73 @@ const allow = () => {
 /** Let the whole listener waterfall finish parking before the test reads it. */
 const flush = () => new Promise<void>((done) => setTimeout(done, 0));
 
+const userMessage = (text: string, kind = "user") => ({
+  type: "user/message",
+  data: { source: { kind }, content: [{ type: "text", text }] },
+});
+const openedTurn = { type: "turn/start" };
+function deleteCall(
+  events: unknown[] = [
+    openedTurn,
+    userMessage('Удали файл "старый отчёт.docx"'),
+  ],
+  path = "старый отчёт.docx",
+) {
+  const agent = sessionAgent("s1");
+  Object.assign(agent.session.header, { cwd: resolve("test-workspace") });
+  Object.assign(agent.session, { snapshotEvents: () => events });
+  return { name: "file_delete", agent, arguments: { path } };
+}
+
 describe("QA file_delete gate", () => {
   it("answers ask for an attested session without consulting the chain", async () => {
     const { gate, call } = gateFor({ attested: ["s1"] });
     consulted = 0;
-    await expect(
-      call({ name: "file_delete", agent: sessionAgent("s1") }, allow),
-    ).resolves.toEqual({
+    await expect(call(deleteCall(), allow)).resolves.toEqual({
       kind: "ask",
       reason: QA_FILE_DELETE_ASK_REASON,
     });
+    await expect(
+      call(
+        deleteCall([
+          openedTurn,
+          userMessage('Пожалуйста, удали файл "старый отчёт.docx".'),
+        ]),
+        allow,
+      ),
+    ).resolves.toMatchObject({ kind: "ask" });
     expect(consulted).toBe(0);
     // The reason is printed on the approval card the operator reads, so the
     // language is part of it: comparing the card against the same constant
     // would still pass if the string drifted back to the tool chain's English.
     expect(/[А-Яа-яЁё]/u.test(QA_FILE_DELETE_ASK_REASON)).toBe(true);
     gate.dispose();
+  });
+
+  it("refuses unsolicited, stale, indirect and mismatched requests before approval", async () => {
+    const { call, gate } = gateFor({ attested: ["s1"] });
+    const request = userMessage('Удали файл "старый отчёт.docx"');
+    try {
+      for (const exec of [
+        deleteCall([openedTurn, userMessage("Собери новую версию отчёта")]),
+        deleteCall([request, openedTurn]),
+        deleteCall([request]),
+        deleteCall([openedTurn, request, { type: "turn/end" }]),
+        deleteCall([openedTurn, request, userMessage("Собери новую версию")]),
+        deleteCall([
+          openedTurn,
+          userMessage('Удали файл "старый отчёт.docx"', "answer-review"),
+        ]),
+        deleteCall([openedTurn, { type: "tool/result", data: request.data }]),
+        deleteCall([openedTurn, request], "похожий отчёт.docx"),
+      ])
+        await expect(call(exec, allow)).resolves.toEqual({
+          kind: "deny",
+          reason: QA_FILE_DELETE_INTENT_DENY_REASON,
+        });
+    } finally {
+      gate.dispose();
+    }
   });
 
   it("hands other tool names to the chain untouched", async () => {
@@ -125,7 +178,7 @@ describe("QA file_delete gate", () => {
     gate.install();
     const pending = fake.dispatch(
       "tools/pre-execute",
-      { name: "file_delete", agent: sessionAgent("s1") },
+      deleteCall(),
       async () => ({ kind: "allow" }) as PreToolDecision,
     ) as Promise<PreToolDecision>;
     await flush();
@@ -154,7 +207,7 @@ describe("QA file_delete gate", () => {
     await expect(
       fake.dispatch(
         "tools/pre-execute",
-        { name: "file_delete", agent: sessionAgent("s1") },
+        deleteCall(),
         async () => ({ kind: "allow" }) as PreToolDecision,
       ) as Promise<PreToolDecision>,
     ).resolves.toEqual({

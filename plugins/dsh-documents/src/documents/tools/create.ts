@@ -29,7 +29,7 @@ export const DOCUMENT_CREATE_TOOL = "document_create";
 const DESCRIPTION = [
   "Create DOCX and/or PDF documents from Markdown content using the managed document pipeline and its templates.",
   "Use this instead of invoking document conversion binaries directly: it writes an artifact bundle with the source, the assets and a manifest, and it reports each created file by its path inside the session workspace.",
-  "Assets referenced by the Markdown must be supplied through `assets`; remote images are never fetched.",
+  "Supply each image through `assets` and reference it at the intended place in the Markdown, for example ![Caption](assets/figure-1.png) for an image with id figure-1 and PNG bytes. Use the exact path given for a chat image.",
 ].join(" ");
 
 export function createDocumentCreateTool(options: DocumentToolOptions) {
@@ -57,7 +57,12 @@ export function createDocumentCreateTool(options: DocumentToolOptions) {
       template: {
         type: "string",
         description:
-          "Registered template name for the layout (for example qa-report). A name that is not registered fails; there is no silent fallback.",
+          "Registered template name for the layout. Omit to use the deployment default. Use referenceDocx by itself for the formatting of an uploaded Word file.",
+      },
+      referenceDocx: {
+        type: "string",
+        description:
+          "Exact path of a readable DOCX, including a Word file attached to this chat. Uses its styles, page layout, headers and footers. Omit template. PDF output uses the office route.",
       },
       title: {
         type: "string",
@@ -84,7 +89,7 @@ export function createDocumentCreateTool(options: DocumentToolOptions) {
             path: {
               type: "string",
               description:
-                "Path of an existing file inside the session workspace.",
+                "Path of an existing workspace image or an image this session may read, including the exact normalized path shown for an uploaded image.",
             },
             dataRef: {
               type: "string",

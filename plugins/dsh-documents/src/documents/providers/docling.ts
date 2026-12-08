@@ -347,15 +347,25 @@ export function readDoclingPayload(
   const root = payload as Record<string, unknown>;
   const status = root["status"];
   if (typeof status === "string" && status.toLowerCase() !== "success") {
-    const errors = Array.isArray(root["errors"])
-      ? (root["errors"] as unknown[])
-          .map((entry) => sanitizeBackendOutput(JSON.stringify(entry), 300))
-          .join("; ")
-      : "";
+    const entries: unknown[] = Array.isArray(root["errors"])
+      ? root["errors"]
+      : [];
+    const errors = entries
+      .map((entry) => sanitizeBackendOutput(JSON.stringify(entry), 300))
+      .join("; ");
+    const backendFailure =
+      status.toLowerCase() === "failure" &&
+      entries.some(
+        (entry) =>
+          entry !== null &&
+          typeof entry === "object" &&
+          "category" in entry &&
+          entry.category === "backend_failure",
+      );
     throw new DocumentError(
       "EXTRACTION_FAILED",
       `the extractor reported "${status}"${errors === "" ? "" : `: ${errors}`}`,
-      { backend, details: { status } },
+      { backend, details: { status, backendFailure } },
     );
   }
   const document =

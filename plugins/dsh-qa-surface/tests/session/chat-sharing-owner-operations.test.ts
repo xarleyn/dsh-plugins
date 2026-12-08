@@ -220,6 +220,38 @@ describe("shared resources and privileged QA operations", () => {
       "unavailable",
     );
   });
+
+  it("publishes a successful native write only at its recorded in-workspace path", () => {
+    const cwd = "/demo-workspace";
+    const receipt = (callId: string, file: string, isError = false) => [
+      { type: "tool/call", data: { callId, name: "write" } },
+      {
+        type: "tool/result",
+        data: {
+          meta: { path: file, operation: "create" },
+          message: { source: { callId }, isError, content: [] },
+        },
+      },
+    ];
+    const events = [
+      ...receipt("created", `${cwd}/notes/report.md`),
+      ...receipt("failed", `${cwd}/notes/failed.md`, true),
+      ...receipt("elsewhere", "/demo-shared/report.md"),
+    ];
+    const ctx = {
+      sessions: {
+        get: () => ({ header: { cwd }, snapshotEvents: () => events }),
+      },
+    } as unknown as Context;
+    const published = (file: string) =>
+      qaChatPublishedFile(ctx, "chat-a", file, () => false);
+
+    expect(published("notes/report.md")).toBe(true);
+    expect(published("report.md")).toBe(false);
+    expect(published("notes/failed.md")).toBe(false);
+    expect(published("/demo-shared/report.md")).toBe(false);
+  });
+
   it("attests the owner's principal when a shared participant opens the chat", async () => {
     const f = sharingFixture();
     cleanup.push(() => f.store.storage.close());

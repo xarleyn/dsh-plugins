@@ -98,10 +98,15 @@ export function QaProfileSettingsPage(props: QaProfileSettingsPageProps) {
         ваши задачи, заявки и MR.
       </p>
       <QaSettingsField testId="qa-settings-profile-email" label="Email">
-        <input value={props.email} readOnly />
+        <input
+          data-testid="qa-settings-profile-email-input"
+          value={props.email}
+          readOnly
+        />
       </QaSettingsField>
       <QaSettingsField testId="qa-settings-profile-full-name" label="ФИО">
         <input
+          data-testid="qa-settings-profile-full-name-input"
           value={fullName}
           maxLength={QA_PROFILE_MAX_FULL_NAME}
           placeholder="Иван Иванов"
@@ -116,6 +121,7 @@ export function QaProfileSettingsPage(props: QaProfileSettingsPageProps) {
           label={field.label}
         >
           <input
+            data-testid="qa-settings-profile-identity-input"
             value={handles[field.key] ?? ""}
             maxLength={QA_PROFILE_MAX_IDENTITY_VALUE}
             placeholder={`Логин в ${field.label}`}
@@ -141,6 +147,7 @@ export function QaProfileSettingsPage(props: QaProfileSettingsPageProps) {
         label="Общие инструкции для агента"
       >
         <textarea
+          data-testid="qa-settings-profile-instructions-input"
           rows={5}
           value={instructions}
           maxLength={props.instructionsMaxLength}

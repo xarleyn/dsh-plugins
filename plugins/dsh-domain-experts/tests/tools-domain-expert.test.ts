@@ -12,6 +12,32 @@ import {
 } from "./tools.helpers.js";
 
 describe("tools: domain_expert", () => {
+  it("refuses a stale background call to the global definition from QA Research", async () => {
+    const h = harnessOf();
+    const agent = {
+      ...AGENT,
+      session: {
+        ...AGENT.session,
+        header: { ...AGENT.session.header, agentPreset: "qa-research" },
+      },
+    } as typeof AGENT;
+    const tool = createDomainExpertTool(h.dependencies);
+    await expect(
+      call(
+        tool,
+        { domain: "payments", task: "Inspect the fixture", background: true },
+        agent,
+      ),
+    ).rejects.toThrow(/current turn/u);
+    expect(h.runs).toEqual([]);
+    const result = await call(
+      tool,
+      { domain: "payments", task: "Inspect the fixture" },
+      agent,
+    );
+    expect(result.status).toBe("completed");
+    expect(h.runs[0]?.background).toBe(false);
+  });
   it("runs a domain for a top-level caller with no caller domain", async () => {
     const harness = harnessOf();
     const tool = createDomainExpertTool(harness.dependencies);

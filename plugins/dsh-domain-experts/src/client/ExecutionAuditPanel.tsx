@@ -89,6 +89,7 @@ export function ExecutionAuditPanel({
           <Select
             label="Mode"
             value={mode}
+            testId="domain-experts-archive-mode"
             options={options("All modes", EXPERT_MODES)}
             onChange={(value) => {
               setMode(value as typeof mode);
@@ -98,6 +99,7 @@ export function ExecutionAuditPanel({
           <Select
             label="Status"
             value={status}
+            testId="domain-experts-archive-status"
             options={options("All statuses", STATUS_OPTIONS)}
             onChange={(value) => {
               setStatus(value as typeof status);
@@ -107,6 +109,7 @@ export function ExecutionAuditPanel({
           <Select
             label="Execution"
             value={execution}
+            testId="domain-experts-archive-execution"
             options={options("All runs", EXECUTION_OPTIONS)}
             onChange={(value) => {
               setExecution(value as typeof execution);
@@ -115,13 +118,19 @@ export function ExecutionAuditPanel({
           />
         </fieldset>
         <div className="dx-actions">
-          <button className="dx-button" type="submit" disabled={pending}>
+          <button
+            className="dx-button"
+            type="submit"
+            data-testid="domain-experts-archive-search"
+            disabled={pending}
+          >
             Search archive
           </button>
           {page && page.nextBeforeId > 0 ? (
             <button
               className="dx-button"
               type="button"
+              data-testid="domain-experts-archive-older-runs"
               disabled={pending}
               onClick={() => {
                 void load(page.nextBeforeId);
@@ -144,6 +153,7 @@ export function ExecutionAuditPanel({
       {page && page.entries.length > 0 ? (
         <div
           className="dx-archive-results"
+          data-testid="domain-experts-archive-results"
           role="region"
           aria-label="Archive results"
           tabIndex={0}

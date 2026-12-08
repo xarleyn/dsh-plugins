@@ -257,6 +257,7 @@ export function QaSkillEditor(props: QaSkillEditorProps) {
         hint={SKILLS_NAME_HINT}
       >
         <input
+          data-testid="qa-settings-skill-name-input"
           value={draft.name}
           placeholder="jira-investigation"
           autoComplete="off"
@@ -270,6 +271,7 @@ export function QaSkillEditor(props: QaSkillEditorProps) {
         hint={SKILLS_DESCRIPTION_HINT}
       >
         <textarea
+          data-testid="qa-settings-skill-description-input"
           rows={3}
           value={draft.description}
           maxLength={QA_SKILL_DESCRIPTION_MAX}
@@ -284,6 +286,7 @@ export function QaSkillEditor(props: QaSkillEditorProps) {
         hint="Необязательно: подсказка ассистенту, в каких ситуациях навык уместен."
       >
         <textarea
+          data-testid="qa-settings-skill-when-to-use-input"
           rows={2}
           value={draft.whenToUse}
           maxLength={QA_SKILL_WHEN_TO_USE_MAX}
@@ -376,6 +379,7 @@ export function QaSkillEditor(props: QaSkillEditorProps) {
       >
         <textarea
           className="dsh-qa-settings__code"
+          data-testid="qa-settings-skill-body-input"
           rows={12}
           value={draft.body}
           spellCheck={false}

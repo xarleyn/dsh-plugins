@@ -57,6 +57,7 @@ export function CapabilityPicker(props: {
         <label data-testid={`${zone}-selected-only`}>
           <input
             type="checkbox"
+            data-testid={`${zone}-selected-only-input`}
             checked={selectedOnly}
             onChange={(event) => setSelectedOnly(event.currentTarget.checked)}
           />
@@ -97,6 +98,7 @@ export function CapabilityPicker(props: {
                 >
                   <input
                     type="checkbox"
+                    data-testid={`${zone}-item-input`}
                     checked={checked}
                     disabled={
                       required || common || props.onChange === undefined

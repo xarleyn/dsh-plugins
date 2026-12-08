@@ -616,10 +616,9 @@ After exceeding the maximum, apply configured failure policy.
 
 Each round is also wall-clock bounded: `reviewer.roundTimeoutMs` (default
 600000 ms, `0` disables, clamped 10000-1800000) covers one whole `review()`
-call, including its one bounded capture-recovery attempt. The deadline adds no
-retries of its own — transport retries stay with the provider's configured
-retry policy — and an expired deadline is a reviewer failure
-(`review-timeout`) under the configured failure policy, never a PASS. This is
+call, including its one bounded capture-recovery attempt. The gate can retry
+the same candidate once after an expired deadline if the round budget permits.
+A second timeout uses the configured failure policy (`review-timeout`). This is
 what keeps a reviewer that stopped answering from holding the user's turn open
 indefinitely: a live turn once sat in its review phase for 16-18 minutes until
 the system tore the turn down as incomplete. The deadline aborts the round's
@@ -647,7 +646,8 @@ Audit the failure.
 
 ### `warn`
 
-Allow final response but inject an instruction requiring the primary to explicitly qualify that independent verification could not be completed.
+Allow the final response with the specific verification gap written alongside
+the supported result. Attach a failure receipt to the final candidate.
 
 Recommended development default.
 

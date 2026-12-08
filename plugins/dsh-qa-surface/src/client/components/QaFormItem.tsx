@@ -75,6 +75,7 @@ export function QaFormItem(props: Props) {
   return (
     <fieldset
       className="dsh-qa-form__item"
+      data-testid="qa-form-item"
       disabled={disabled}
       aria-describedby={errors.length ? errorId : undefined}
     >
@@ -100,6 +101,7 @@ export function QaFormItem(props: Props) {
           {a.type === "textarea" ? (
             <textarea
               id={inputId}
+              data-testid="qa-form-item-text"
               rows={3}
               placeholder={a.placeholder}
               aria-describedby={helpId}
@@ -115,6 +117,7 @@ export function QaFormItem(props: Props) {
             <input
               id={inputId}
               type="text"
+              data-testid="qa-form-item-text"
               placeholder={a.placeholder}
               aria-describedby={helpId}
               aria-invalid={
@@ -137,6 +140,7 @@ export function QaFormItem(props: Props) {
             >
               <input
                 type={choice.type === "single_select" ? "radio" : "checkbox"}
+                data-testid="qa-form-item-choice"
                 name={inputId}
                 checked={selected.includes(o.value)}
                 onChange={(e) =>
@@ -174,6 +178,7 @@ export function QaFormItem(props: Props) {
               <span className="title-4">Свой вариант</span>
               <input
                 type="text"
+                data-testid="qa-form-item-other"
                 value={other}
                 placeholder="Укажите свой вариант"
                 onChange={(e) =>
@@ -193,6 +198,7 @@ export function QaFormItem(props: Props) {
             <button
               type="button"
               className="dsh-qa-form__text-button"
+              data-testid="qa-form-item-clear"
               onClick={() => props.onAnswer(null)}
             >
               Очистить ответ
@@ -201,7 +207,11 @@ export function QaFormItem(props: Props) {
         </div>
       )}
       {filePolicy && (
-        <div ref={fileZone} className="dsh-qa-form__files">
+        <div
+          ref={fileZone}
+          className="dsh-qa-form__files"
+          data-testid="qa-form-item-drop-zone"
+        >
           <div className="dsh-qa-form__file-heading">
             <span className="title-4">
               {filePolicy.requirement === "required"
@@ -234,6 +244,7 @@ export function QaFormItem(props: Props) {
               </span>
               <input
                 type="file"
+                data-testid="qa-form-item-upload"
                 aria-label={`Прикрепить файлы: ${item.title}`}
                 disabled={full}
                 multiple={filePolicy.max_count > 1}
@@ -254,7 +265,11 @@ export function QaFormItem(props: Props) {
           {props.files.length > 0 && (
             <ul className="dsh-qa-form__file-list">
               {props.files.map((f) => (
-                <li key={f.attachment_id} className="dsh-qa-form__file-row">
+                <li
+                  key={f.attachment_id}
+                  className="dsh-qa-form__file-row"
+                  data-testid="qa-form-item-file"
+                >
                   <div className="dsh-qa-form__file-copy">
                     <span className="title-4">{f.name}</span>
                     <span className="dsh-qa-form__hint">
@@ -263,13 +278,18 @@ export function QaFormItem(props: Props) {
                     </span>
                   </div>
                   <div className="dsh-qa-form__file-actions">
-                    <button type="button" onClick={() => props.onOpen(f)}>
+                    <button
+                      type="button"
+                      data-testid="qa-form-item-file-open"
+                      onClick={() => props.onOpen(f)}
+                    >
                       Открыть
                     </button>
                     <label className="dsh-qa-form__picker dsh-qa-form__picker--small">
                       <span>Заменить</span>
                       <input
                         type="file"
+                        data-testid="qa-form-item-file-replace"
                         aria-label={`Заменить ${f.name}`}
                         accept={filePolicy.accept.join(",")}
                         onChange={(e) => {
@@ -285,6 +305,7 @@ export function QaFormItem(props: Props) {
                     </label>
                     <button
                       type="button"
+                      data-testid="qa-form-item-file-remove"
                       aria-label={`Убрать ${f.name} из пункта`}
                       onClick={() => props.onRemove(f)}
                     >
@@ -298,7 +319,12 @@ export function QaFormItem(props: Props) {
           {props.uploads
             .filter((u) => !["ready", "cancelled"].includes(u.state))
             .map((u) => (
-              <div key={u.id} className="dsh-qa-form__upload" role="status">
+              <div
+                key={u.id}
+                className="dsh-qa-form__upload"
+                data-testid="qa-form-item-transfer"
+                role="status"
+              >
                 <span className="title-4">{u.name}</span>
                 <span className="dsh-qa-form__hint">
                   {u.state === "failed"
@@ -311,6 +337,7 @@ export function QaFormItem(props: Props) {
                       <span>Повторить загрузку</span>
                       <input
                         type="file"
+                        data-testid="qa-form-item-transfer-retry"
                         aria-label={`Повторить загрузку ${u.name}`}
                         accept={filePolicy.accept.join(",")}
                         onChange={(e) => {
@@ -324,7 +351,11 @@ export function QaFormItem(props: Props) {
                       />
                     </label>
                   )}
-                  <button type="button" onClick={() => props.onCancel(u)}>
+                  <button
+                    type="button"
+                    data-testid="qa-form-item-transfer-cancel"
+                    onClick={() => props.onCancel(u)}
+                  >
                     {u.state === "failed"
                       ? "Убрать загрузку"
                       : "Отменить загрузку"}

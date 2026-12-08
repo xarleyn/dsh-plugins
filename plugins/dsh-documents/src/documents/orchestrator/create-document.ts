@@ -27,6 +27,7 @@ import { selectPdfMode } from "../providers/registry.js";
 import { assertCharsWithinBudget } from "../security/limits.js";
 import { sanitizeFilename } from "../security/paths.js";
 import { resolveTemplate } from "../templates/resolver.js";
+import { prepareUploadedReference } from "../templates/uploaded-reference.js";
 import type {
   CreateFormat,
   DocumentCreateInput,
@@ -98,6 +99,12 @@ export async function createDocument(
     config.limits.maxMarkdownChars,
     "content",
   );
+  if (input.referenceDocx !== undefined && input.template !== undefined) {
+    throw new DocumentError(
+      "INVALID_INPUT",
+      "use exactly one of template or referenceDocx",
+    );
+  }
 
   const scope = await resolveDocumentScope(config, scopeInput);
   const signals = scope.signal === undefined ? {} : { signal: scope.signal };
@@ -111,7 +118,7 @@ export async function createDocument(
   try {
     const resolution = resolveTemplate(
       scope.templates,
-      input.template,
+      input.referenceDocx === undefined ? input.template : "default",
       config.templates.default,
     );
     warnings.push(...scope.templates.warnings, ...resolution.warnings);
@@ -126,7 +133,10 @@ export async function createDocument(
     const retainSource =
       input.options?.preserveSource ?? config.storage.retainSource;
     const pdfModeRequested =
-      input.options?.pdfMode ?? config.create.defaultPdfMode;
+      input.options?.pdfMode ??
+      (input.referenceDocx === undefined
+        ? config.create.defaultPdfMode
+        : "office");
     const templateHasTypst = resolution.resolved.template?.typst !== undefined;
     const wantsPdf = formats.includes("pdf");
     const pdfMode = wantsPdf
@@ -137,6 +147,28 @@ export async function createDocument(
           typstEnabled: config.typst.enabled,
         })
       : "office";
+    if (input.referenceDocx !== undefined && pdfMode === "typst") {
+      throw new DocumentError(
+        "INVALID_INPUT",
+        "referenceDocx requires the office PDF route",
+      );
+    }
+    const reference =
+      input.referenceDocx === undefined
+        ? undefined
+        : await prepareUploadedReference(
+            config,
+            scope,
+            input.referenceDocx,
+            workDir,
+          );
+    const referencePath = reference?.path ?? resolution.resolved.template?.docx;
+    const templateName =
+      reference?.name ??
+      (resolution.resolved.template === undefined &&
+      input.template === undefined
+        ? undefined
+        : resolution.resolved.name);
     if (
       pdfMode === "office" &&
       resolution.resolved.template?.docx === undefined &&
@@ -150,6 +182,10 @@ export async function createDocument(
     }
 
     const directed = applyDirectives(frontMatter.body, {
+      sourceLineOffset:
+        input.content
+          .slice(0, input.content.length - frontMatter.body.length)
+          .split("\n").length - 1,
       backend:
         pdfMode === "typst" && !formats.includes("docx") ? "typst" : "docx",
       allowRawMarkup: config.create.allowRawMarkup,
@@ -218,10 +254,10 @@ export async function createDocument(
             outputPath: docxTarget,
             workDir,
             assetsDir,
-            ...(resolution.resolved.template?.docx === undefined
+            ...(referencePath === undefined
               ? {}
-              : { referenceDocPath: resolution.resolved.template.docx }),
-            templateName: resolution.resolved.name,
+              : { referenceDocPath: referencePath }),
+            templateName: templateName ?? resolution.resolved.name,
             ...(title === undefined ? {} : { title }),
             ...(Object.keys(metadata).length === 0 ? {} : { metadata }),
             toc,
@@ -328,9 +364,10 @@ export async function createDocument(
     }
 
     const templateSha256 =
-      resolution.resolved.template?.docx === undefined
+      reference?.sha256 ??
+      (referencePath === undefined
         ? undefined
-        : await sha256OfFile(resolution.resolved.template.docx);
+        : await sha256OfFile(referencePath));
 
     const manifest = buildManifest({
       artifactId,
@@ -342,10 +379,7 @@ export async function createDocument(
         bytes: sourceBytes.length,
       },
       outputs: outputs.map(outputRecord),
-      ...(resolution.resolved.template === undefined &&
-      input.template === undefined
-        ? {}
-        : { template: resolution.resolved.name }),
+      ...(templateName === undefined ? {} : { template: templateName }),
       ...(templateSha256 === undefined ? {} : { templateSha256 }),
       backends,
       warnings,
@@ -363,7 +397,7 @@ export async function createDocument(
       artifactId,
       formats: formats.join(","),
       pdfMode: wantsPdf ? pdfMode : undefined,
-      template: resolution.resolved.name,
+      template: templateName ?? resolution.resolved.name,
       durationMs: Date.now() - started,
       bytes: created.reduce((total, file) => total + file.size, 0),
       status: warnings.some((warning) => warning.code === "FORMAT_FAILED")
@@ -377,10 +411,7 @@ export async function createDocument(
         ? { source: { path: sourcePath, mediaType: "text/markdown" as const } }
         : {}),
       files: outputs,
-      ...(resolution.resolved.template === undefined &&
-      input.template === undefined
-        ? {}
-        : { template: resolution.resolved.name }),
+      ...(templateName === undefined ? {} : { template: templateName }),
       warnings,
       manifestPath,
     };

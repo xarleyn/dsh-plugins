@@ -27,7 +27,10 @@ export function silentLogger(): PluginLogger {
   } as unknown as PluginLogger;
 }
 
-export function newProvider(config: WebFetchAuthConfig): {
+export function newProvider(
+  config: WebFetchAuthConfig,
+  requiresConfluenceConnector?: (url: URL) => boolean,
+): {
   provider: AuthenticatedFetchProvider;
   lookups: string[];
 } {
@@ -39,6 +42,9 @@ export function newProvider(config: WebFetchAuthConfig): {
     configSource: () => config,
     credentials,
     logger: silentLogger(),
+    ...(requiresConfluenceConnector === undefined
+      ? {}
+      : { requiresConfluenceConnector }),
   });
   return { provider, lookups: credentials.lookups };
 }

@@ -130,6 +130,7 @@ export function QaStartersSettingsPage(props: QaStartersSettingsPageProps) {
                 <label className="dsh-qa-settings__field-label">
                   Название
                   <input
+                    data-testid="qa-settings-starters-item-label-input"
                     value={row.label}
                     maxLength={QA_STARTERS_MAX_LABEL}
                     placeholder="Что видно на кнопке"
@@ -169,6 +170,7 @@ export function QaStartersSettingsPage(props: QaStartersSettingsPageProps) {
                 <label className="dsh-qa-settings__field-label">
                   Промпт
                   <textarea
+                    data-testid="qa-settings-starters-item-prompt-input"
                     rows={2}
                     value={row.prompt}
                     maxLength={QA_STARTERS_MAX_PROMPT}

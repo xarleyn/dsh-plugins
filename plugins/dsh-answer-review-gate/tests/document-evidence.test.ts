@@ -331,7 +331,7 @@ it("requires the corrective reviewer to perform its own reads", async () => {
   expect(await f.stop()).toBe("failure");
   expect(f.calls()).toBe(2);
   expect(f.receipts.at(-1)?.status).toBe("failure");
-  expect(f.steers.join("\n")).toContain("review-document-not-read");
+  expect(f.steers[0]).toContain("review-document-not-read");
 });
 it("keeps the original document fingerprint across reviewer protocol correction", async () => {
   let target = "";

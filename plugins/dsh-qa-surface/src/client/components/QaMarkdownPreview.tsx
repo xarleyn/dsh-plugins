@@ -82,7 +82,9 @@ function Metadata({
       {typeof fields.section === "string" ? <p>{fields.section}</p> : null}
       {details.length === 0 ? null : (
         <details data-testid="qa-source-frontmatter-details">
-          <summary>Сведения об источнике</summary>
+          <summary data-testid="qa-source-frontmatter-toggle">
+            Сведения об источнике
+          </summary>
           <dl>
             {details.map(([key, value]) => (
               <div key={key}>

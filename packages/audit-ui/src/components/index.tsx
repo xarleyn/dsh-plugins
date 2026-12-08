@@ -462,7 +462,12 @@ export function AuditReport(props: {
           <ol>
             {parsed.headings.map((heading) => (
               <li key={heading.id} data-depth={heading.depth}>
-                <a href={`#${heading.id}`}>{heading.text}</a>
+                <a
+                  href={`#${heading.id}`}
+                  data-testid="audit-report-heading-link"
+                >
+                  {heading.text}
+                </a>
               </li>
             ))}
           </ol>
@@ -505,6 +510,7 @@ export function AuditErrorState(props: {
         <button
           type="button"
           className="dsh-audit-state__action"
+          data-testid="audit-error-retry"
           onClick={props.onRetry}
         >
           {props.retryLabel ?? "Try again"}
@@ -532,6 +538,7 @@ export function AuditTabs<T extends string>(props: {
           key={tab.id}
           type="button"
           role="tab"
+          data-testid={`audit-tab-${tab.id}`}
           aria-selected={tab.id === props.active}
           className={
             tab.id === props.active

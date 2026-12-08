@@ -1,6 +1,7 @@
 import type { Context } from "@deepseek-ai/cordis";
 import type { Session } from "@deepseek-ai/dsh-session";
 import type { PluginLogger } from "@yadsh/dsh-plugin-log";
+import { isQueueAdmissionFailure } from "./shared/request-queue-failure.js";
 
 /** The turn-end failure facts the record is built from. */
 interface TurnFailure {
@@ -68,7 +69,10 @@ export function registerTurnFailureLog(
       const chat = resolveChat(failingId);
       if (chat === undefined) return;
       const failure = event.data.reason.error;
-      const provider = routedProvider(session, failure);
+      const admissionFailed = isQueueAdmissionFailure(failure.code);
+      const provider = admissionFailed
+        ? undefined
+        : routedProvider(session, failure);
       logger.error("session.turn-failed", {
         sessionId: chat,
         // The chat is what the operator matches against /qa; the session that
@@ -78,6 +82,10 @@ export function registerTurnFailureLog(
         ...(chat === failingId ? {} : { failedSessionId: failingId }),
         turn: event.data.turn,
         code: failure.code,
+        ...(admissionFailed ? { phase: "queue-admission" } : {}),
+        ...(admissionFailed && typeof failure.requestId === "string"
+          ? { requestId: failure.requestId }
+          : {}),
         ...(provider === undefined ? {} : { provider }),
       });
     },

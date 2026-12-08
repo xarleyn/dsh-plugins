@@ -30,6 +30,7 @@ export type DirectiveBackend = "docx" | "typst";
 export interface DirectiveOptions {
   readonly backend: DirectiveBackend;
   readonly allowRawMarkup: boolean;
+  readonly sourceLineOffset?: number;
 }
 
 export interface DirectiveResult {
@@ -62,17 +63,26 @@ const RAW_MARKUP_PATTERNS: readonly {
   { pattern: /\{\{|\{%/u, label: "template placeholder" },
 ];
 
-function assertNoRawMarkup(markdown: string, allowRawMarkup: boolean): void {
-  if (allowRawMarkup) return;
-  for (const { pattern, label } of RAW_MARKUP_PATTERNS) {
-    if (pattern.test(markdown)) {
-      throw new DocumentError(
-        "INVALID_INPUT",
-        `the content carries raw markup (${label}); raw markup is disabled in this deployment`,
-        { details: { kind: label } },
-      );
-    }
-  }
+function assertNoRawMarkup(markdown: string, options: DirectiveOptions): void {
+  if (options.allowRawMarkup) return;
+  const first = RAW_MARKUP_PATTERNS.reduce<
+    { index: number; label: string } | undefined
+  >((found, { pattern, label }) => {
+    const index = markdown.search(pattern);
+    return index >= 0 && (found === undefined || index < found.index)
+      ? { index, label }
+      : found;
+  }, undefined);
+  if (first === undefined) return;
+  const before = markdown.slice(0, first.index);
+  const line = before.split(/\r?\n/u).length + (options.sourceLineOffset ?? 0);
+  const column =
+    Array.from(before.slice(before.lastIndexOf("\n") + 1)).length + 1;
+  throw new DocumentError(
+    "INVALID_INPUT",
+    `Raw markup (${first.label}) on line ${line}, column ${column} is disabled. Use ordinary Markdown (headings, lists, pipe tables) or a supported ::: directive. For literal syntax use Markdown character references, for example &lt;, &#92;, &#35; or &#123; for the opening character.`,
+    { details: { kind: first.label, line, column } },
+  );
 }
 
 function renderPageBreak(backend: DirectiveBackend): string {
@@ -106,7 +116,7 @@ export function applyDirectives(
   markdown: string,
   options: DirectiveOptions,
 ): DirectiveResult {
-  assertNoRawMarkup(markdown, options.allowRawMarkup);
+  assertNoRawMarkup(markdown, options);
   const lines = markdown.split(/\r?\n/u);
   const output: string[] = [];
   let index = 0;
@@ -136,7 +146,7 @@ export function applyDirectives(
 
     const rawName = (directive[1] ?? "").toLowerCase();
     const directiveName = rawName === "page-break" ? "pagebreak" : rawName;
-    const openedAt = index + 1;
+    const openedAt = index + 1 + (options.sourceLineOffset ?? 0);
     if (!KNOWN_DIRECTIVES.has(directiveName)) {
       throw new DocumentError(
         "INVALID_INPUT",

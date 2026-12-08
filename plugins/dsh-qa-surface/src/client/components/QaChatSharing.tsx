@@ -86,8 +86,13 @@ export function QaChatSharing(props: {
           Доступ для выбранных аккаунтов: история, ответы и материалы этого
           чата.
         </p>
-        <details className="dsh-qa-sharing__details">
-          <summary>Как работает совместный доступ</summary>
+        <details
+          className="dsh-qa-sharing__details"
+          data-testid="qa-sharing-details"
+        >
+          <summary data-testid="qa-sharing-details-toggle">
+            Как работает совместный доступ
+          </summary>
           <p>
             Помощник использует модель и учётные данные владельца. В ходе
             соавтора действуют только общие для него и чата права; личные
@@ -99,6 +104,7 @@ export function QaChatSharing(props: {
         </details>
         <form
           className="dsh-qa-sharing__form"
+          data-testid="qa-sharing-form"
           onSubmit={(event) => {
             event.preventDefault();
             void update(email.trim(), mode);
@@ -108,6 +114,7 @@ export function QaChatSharing(props: {
             Адрес аккаунта
             <input
               type="email"
+              data-testid="qa-sharing-email"
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -118,6 +125,7 @@ export function QaChatSharing(props: {
           <label>
             Режим доступа
             <select
+              data-testid="qa-sharing-mode"
               value={mode}
               onChange={(event) => setMode(event.target.value as QaChatMode)}
               disabled={busy}
@@ -129,6 +137,7 @@ export function QaChatSharing(props: {
           <button
             className="dsh-qa-btn"
             type="submit"
+            data-testid="qa-sharing-submit"
             disabled={busy || email.trim() === ""}
           >
             Предоставить доступ
@@ -137,12 +146,13 @@ export function QaChatSharing(props: {
         {error === null ? null : <p role="alert">{error}</p>}
         <ul className="dsh-qa-sharing__people">
           {grants.map((grant) => (
-            <li key={grant.userId}>
+            <li key={grant.userId} data-testid="qa-sharing-grant">
               <span>
                 {grant.displayName}
                 <small>{grant.email}</small>
               </span>
               <select
+                data-testid="qa-sharing-grant-mode"
                 aria-label={`Режим доступа: ${grant.displayName}`}
                 value={grant.mode}
                 disabled={busy}
@@ -156,6 +166,7 @@ export function QaChatSharing(props: {
               <button
                 type="button"
                 className="dsh-qa-btn dsh-qa-btn--ghost"
+                data-testid="qa-sharing-grant-revoke"
                 disabled={busy}
                 onClick={() => {
                   void update(grant.email, null);

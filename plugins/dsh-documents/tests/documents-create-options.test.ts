@@ -271,6 +271,19 @@ describe("document_create", () => {
         scope(),
       ),
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(
+      runtime().create(
+        {
+          content: "---\ntitle: Демо\n---\n\nТекст <script>",
+          formats: ["docx"],
+        },
+        scope(),
+      ),
+    ).rejects.toMatchObject({
+      code: "INVALID_INPUT",
+      details: { line: 5, column: 7 },
+      message: expect.stringContaining("line 5"),
+    });
     const allowed = await runtime({
       config: { create: { allowRawMarkup: true } },
     }).create(

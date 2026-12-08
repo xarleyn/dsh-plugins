@@ -74,6 +74,7 @@ export interface AuthenticatedFetchOptions {
   readonly rules: readonly ResolvedRule[];
   readonly globals: TransportGlobals;
   readonly resolveSecrets: SecretResolver;
+  readonly requireConnector?: ((url: URL) => void) | undefined;
   readonly signal?: AbortSignal;
   /** Observes each followed redirect hop (audit). */
   readonly onRedirect?: (from: URL, to: URL) => void;
@@ -222,6 +223,7 @@ async function runAuthenticatedFetch<T>(
   try {
     for (;;) {
       signal.throwIfAborted();
+      options.requireConnector?.(currentUrl);
       // Network approval happens BEFORE any credential work (invariant 3).
       let approved: readonly ApprovedAddress[];
       try {

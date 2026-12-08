@@ -339,6 +339,9 @@ export function createSubagentBackend(deps: {
             text:
               (attempt === 0 ? "" : `${CAPTURE_RECOVERY_INSTRUCTION}\n\n`) +
               renderSubagentReviewerTask({
+                ...(input.connectorEvidence === undefined
+                  ? {}
+                  : { connectorEvidence: input.connectorEvidence }),
                 ...(input.conversationContext === undefined
                   ? {}
                   : { conversationContext: input.conversationContext }),

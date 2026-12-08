@@ -44,7 +44,10 @@ import { isDelegatedStructuredResult } from "./enforcement/structured-result.js"
 import { QA_REPORT_SOURCES_TOOL } from "./provenance/host-store.js";
 import { QA_ASK_QUESTION_TOOL } from "./questions.js";
 import type { QaLockdownProof, ResolvedQaSurfaceConfig } from "./types.js";
-import { qaUserWorkspaceDenial } from "./user-workspace.js";
+import {
+  qaSharedDocumentationAssetsRoot,
+  qaUserWorkspaceDenial,
+} from "./user-workspace.js";
 
 interface AppliedPolicy {
   readonly effectiveTools: () => ReadonlySet<string>;
@@ -128,6 +131,7 @@ function cwdMatches(headerCwd: string | undefined, pinned: string): boolean {
  */
 export class QaPolicyAdmission {
   private readonly discovery = new Map<Agent, QaToolDiscovery>();
+  private readonly researchToolMasks = new Map<Agent, () => void>();
   private readonly discoverySetup = new WeakMap<
     QaToolDiscovery,
     Promise<void>
@@ -199,7 +203,12 @@ export class QaPolicyAdmission {
       "has" | "matchesSkill"
     >,
   ) {
-    this.attachmentAccess = new QaAttachmentAccess(ctx, attachmentRecovery);
+    this.attachmentAccess = new QaAttachmentAccess(ctx, attachmentRecovery, (id) =>
+      qaSharedDocumentationAssetsRoot(
+        this.config().tools.docsRoot,
+        this.workspaceAccess.get(id)?.sharedReadOnlyRoots ?? [],
+      ),
+    );
     this.disposeWorkspaceGuard = ctx.tools.guard((execution) => {
       const session = execution.agent?.session;
       if (session === undefined) return undefined;
@@ -232,6 +241,14 @@ export class QaPolicyAdmission {
     this.disposeCeilingGuard = ctx.tools.guard((execution) => {
       const session = execution.agent?.session;
       if (session === undefined) return undefined;
+      if (
+        session.header?.agentPreset === "qa-research" &&
+        (backgroundDelegationTool(execution.name) ||
+          (execution.name === "domain_expert" &&
+            (execution.arguments as { background?: unknown } | undefined)
+              ?.background === true))
+      )
+        return "QA Research delegation must return its result in the current turn.";
       const ceiling = this.ceilings.get(String(session.id));
       if (ceiling === undefined) return undefined;
       if (
@@ -278,6 +295,8 @@ export class QaPolicyAdmission {
     );
     ctx.on("agent/disposed", ({ agent }) => {
       this.stopDiscovery(agent);
+      this.researchToolMasks.get(agent)?.();
+      this.researchToolMasks.delete(agent);
       this.appliedPolicies.delete(agent);
       this.workspaceAccess.delete(String(agent.session.id));
       this.ceilings.delete(String(agent.session.id));
@@ -337,8 +356,8 @@ export class QaPolicyAdmission {
     return this.attachmentAccess.root();
   }
 
-  grantAttachmentFile(sessionId: string, file: string): void {
-    this.attachmentAccess.grantFile(sessionId, file);
+  grantAttachmentFile(sessionId: string, file: string): string | undefined {
+    return this.attachmentAccess.grantFile(sessionId, file);
   }
 
   /**
@@ -573,6 +592,7 @@ export class QaPolicyAdmission {
       sessionOwner = resolveOwner(sessionId);
     }
     const pins = this.deploymentPins(config);
+    this.restrictResearchDelegation(agent);
     if (!lockdown.enabled) {
       this.stopDiscovery(agent);
       this.attested.add(sessionId);
@@ -631,7 +651,7 @@ export class QaPolicyAdmission {
         config.session.cwd !== null &&
         cwdMatches(agent.session.header.cwd, config.session.cwd));
 
-    let options = sessionModelSelection(agent);
+    const options = sessionModelSelection(agent);
     // The pair this chat belongs to is its own policy's, not the deployment's:
     // a role served by another model is admitted on that model, while the
     // switch still refuses a chat that moved outside its policy.
@@ -641,10 +661,10 @@ export class QaPolicyAdmission {
         { deployment: deploymentModelPair(config.session) },
         config.session.modelReplacements,
       );
-    let modelMatches =
-      !lockdown.enforceFixedModel || modelPolicySatisfied(modelPolicy, options);
-
     if (!agentPresetMatches || !workspaceMatches) {
+      const modelMatches =
+        !lockdown.enforceFixedModel ||
+        modelPolicySatisfied(modelPolicy, options);
       throw new QaAttestationError(
         "composition-mismatch",
         `composition mismatch: agent=${agentPresetMatches} workspace=${workspaceMatches} model=${modelMatches}`,
@@ -672,8 +692,9 @@ export class QaPolicyAdmission {
       );
     }
 
-    if (
-      !modelMatches &&
+    // Explicit model retirements apply even when QA allows chat-local selection.
+    const migrated =
+      config.session.modelReplacements.length > 0 &&
       (await reconcileSessionModelPolicy(
         this.ctx,
         SessionId(sessionId),
@@ -681,15 +702,18 @@ export class QaPolicyAdmission {
         {
           status: agent.status,
           options,
+          model: agent.model,
           runMaintenance: agent.runMaintenance?.bind(agent),
         },
         config.session.modelReplacements,
         this.logger,
-      ))
-    ) {
-      options = sessionModelSelection(agent);
-      modelMatches = modelPolicySatisfied(modelPolicy, options);
-    }
+      ));
+    const modelMatches =
+      !lockdown.enforceFixedModel ||
+      modelPolicySatisfied(
+        modelPolicy,
+        migrated ? sessionModelSelection(agent) : options,
+      );
     if (!modelMatches)
       throw new QaAttestationError(
         "composition-mismatch",
@@ -745,7 +769,11 @@ export class QaPolicyAdmission {
         ...configuredPolicyAllow,
         ...(capability === undefined ? this.principalScopedTools : []),
       ]),
-    ];
+    ].filter(
+      (name) =>
+        agent.session.header.agentPreset !== "qa-research" ||
+        !backgroundDelegationTool(name),
+    );
     const plan = () => qaToolPolicyPlan(policyAllow, isMounted);
     const policy = this.discovery.get(agent)?.unmasked(plan) ?? plan();
     if (policy.unknown.length > 0) {
@@ -1041,6 +1069,60 @@ export class QaPolicyAdmission {
     this.discovery.delete(agent);
   }
 
+  private restrictResearchDelegation(agent: Agent): void {
+    if (
+      agent.session.header.agentPreset !== "qa-research" ||
+      this.researchToolMasks.has(agent)
+    )
+      return;
+    let activeNames = "";
+    let disposeMask: (() => void) | undefined;
+    const refresh = () => {
+      const deny = agent.ctx.tools
+        .definitions()
+        .map((tool) => tool.name)
+        .filter(backgroundDelegationTool)
+        .sort();
+      const names = deny.join(",");
+      if (names === activeNames) return;
+      // Installing and lifting a restriction also emits tools/change.
+      activeNames = names;
+      const previous = disposeMask;
+      disposeMask = deny.length
+        ? agent.ctx.tools.restrict({ deny })
+        : undefined;
+      previous?.();
+    };
+    const disposePrompt = agent.ctx.on(
+      "system-prompt/assemble",
+      async (_assembly, _context, next) => {
+        const current = await next();
+        return {
+          ...current,
+          sections: current.sections.filter(
+            ({ name }) =>
+              name !== "tool:jobs" &&
+              !(
+                name.startsWith("tool:") &&
+                backgroundDelegationTool(name.slice(5))
+              ),
+          ),
+        };
+      },
+    );
+    refresh();
+    const disposeRefresh = agent.ctx.on("tools/change", refresh);
+    this.researchToolMasks.set(agent, () => {
+      disposeRefresh();
+      disposePrompt();
+      disposeMask?.();
+    });
+  }
+
+  toolAllowedForAgent(agent: Agent, name: string): boolean | undefined {
+    return this.appliedPolicies.get(agent)?.effectiveTools().has(name);
+  }
+
   /** Disabling search lifts only its additional restrictions. Never restart an
    * in-flight operation or change the chat's capability/permission policy. */
   refreshDiscoveryMode(): void {
@@ -1144,6 +1226,8 @@ export class QaPolicyAdmission {
   /** Detach every pinned tool policy; wired as a disposal effect by the entry. */
   dispose(): void {
     for (const agent of this.discovery.keys()) this.stopDiscovery(agent);
+    for (const dispose of this.researchToolMasks.values()) dispose();
+    this.researchToolMasks.clear();
     for (const policy of this.appliedPolicies.values()) {
       policy.disposeSkillPolicy();
       policy.disposeTools();
@@ -1160,4 +1244,24 @@ export class QaPolicyAdmission {
     this.disposeWorkspaceGuard();
     this.disposeCeilingGuard();
   }
+}
+
+const BACKGROUND_AGENT_TOOLS = new Set([
+  "subagent",
+  "subagent_fork",
+  "qa_subagent",
+  "qa_list_subagent_models",
+  "research_corporate",
+  "research_kb",
+  "research_code",
+  "start_agent",
+  "spawn_agent",
+  "wait_agent",
+  "send_message",
+  "interrupt_agent",
+  "list_agents",
+]);
+
+function backgroundDelegationTool(name: string): boolean {
+  return BACKGROUND_AGENT_TOOLS.has(name) || name.startsWith("job_");
 }

@@ -1,38 +1,85 @@
+import type { Agent } from "@deepseek-ai/dsh-agent";
 import { describe, expect, it } from "vitest";
+import { QaRequestScheduler } from "../../src/request-scheduler.js";
 import { harness } from "./access-service.helpers.js";
 
-/**
- * The effective request ceiling of one chat, read the way admission reads it:
- * the account's override, then the role the chat runs under, then the
- * deployment's `session.maxActiveRequests`. The pre-send read names no chat
- * yet, so it folds the account's own default role instead.
- */
 describe("the queue ceiling of a chat", () => {
-  it("serves each role's chats the ceiling that role was given", async () => {
+  it("keeps a higher role limit on General chats only for accounts with that role", async () => {
     const { service, accounts, admin, user } = harness({
       session: { maxActiveRequests: 2 },
     });
-    await service.createSubrole(admin.token, {
-      id: "support",
-      name: "Поддержка",
+    const vipRole = await service.createSubrole(admin.token, {
+      id: "vip",
+      name: "VIP",
       enabled: true,
       capabilities: { tools: { always: [], skillGrantable: [] }, skills: [] },
-      maxActiveRequests: 4,
+      maxActiveRequests: 10,
     });
-    const support = accounts.register("support@example.com", "password-1");
+    const vip = accounts.register("vip@example.test", "password-1");
     service.updateAssignment(admin.token, user.user.id, {
       allowedSubroles: ["general"],
       defaultSubrole: "general",
     });
-    service.updateAssignment(admin.token, support.user.id, {
-      allowedSubroles: ["support"],
-      defaultSubrole: "support",
+    service.updateAssignment(admin.token, vip.user.id, {
+      allowedSubroles: ["general", "vip"],
+      defaultSubrole: "general",
     });
     service.reserveSession(user.token, "session-a", null, false);
-    service.reserveSession(support.token, "session-support", null, false);
+    service.reserveSession(vip.token, "session-vip-general", "general", false);
+    service.reserveSession(vip.token, "session-vip-selected", "vip", false);
 
     expect(service.queueSlotsFor("session-a")).toBe(2);
-    expect(service.queueSlotsFor("session-support")).toBe(4);
+    expect(service.queueSlotsForUser(user.user.id)).toBe(2);
+    expect(service.queueSlotsForUser(vip.user.id)).toBe(10);
+    expect(service.queueSlotsFor("session-vip-general")).toBe(10);
+    expect(service.queueSlotsFor("session-vip-selected")).toBe(10);
+
+    const queue = new QaRequestScheduler(
+      () => 2,
+      () => [],
+      Date.now,
+      () => false,
+      (agent) => service.queueSlotsFor(String(agent.session.id)),
+    );
+    const submit = (id: string, signal: AbortSignal) =>
+      queue.acquire({ session: { id } } as unknown as Agent, signal);
+    const abort = new AbortController();
+    await submit("occupied-1", abort.signal);
+    await submit("occupied-2", abort.signal);
+    const ordinary = submit("session-a", abort.signal);
+    const vipOnGeneral = submit("session-vip-general", abort.signal);
+    try {
+      expect(
+        queue.status("session-a", service.queueSlotsFor("session-a")),
+      ).toMatchObject({
+        active: 3,
+        full: true,
+        waiting: true,
+      });
+      expect(
+        queue.status(
+          "session-vip-general",
+          service.queueSlotsFor("session-vip-general"),
+        ),
+      ).toMatchObject({
+        active: 3,
+        full: false,
+        waiting: false,
+      });
+      await vipOnGeneral;
+    } finally {
+      abort.abort();
+      await Promise.allSettled([ordinary, vipOnGeneral]);
+      queue.dispose();
+    }
+
+    await service.updateSubrole(admin.token, "vip", {
+      ...vipRole,
+      enabled: false,
+    });
+    expect(service.queueSlotsForUser(vip.user.id)).toBe(2);
+    expect(service.queueSlotsFor("session-vip-general")).toBe(2);
+    expect(service.queueSlotsFor("session-vip-selected")).toBe(2);
   });
 
   it("puts one account above the ceiling its role names", async () => {
@@ -56,7 +103,7 @@ describe("the queue ceiling of a chat", () => {
     expect(service.queueSlotsFor("session-a")).toBe(1);
   });
 
-  it("reads the account's default role when the chat does not exist yet", async () => {
+  it("uses the assigned ceiling when the chat does not exist yet", async () => {
     const { service, admin, user } = harness({
       session: { maxActiveRequests: 2 },
     });

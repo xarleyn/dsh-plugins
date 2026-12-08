@@ -96,6 +96,7 @@ function QueueEditor({
     <textarea
       ref={ref}
       className="dsh-qa-queue__editor"
+      data-testid="qa-queue-dock-editor"
       rows={1}
       autoFocus
       aria-label={label}
@@ -187,11 +188,16 @@ export const QaQueueDock = memo(function QaQueueDock(props: QaQueueDockProps) {
   };
 
   return (
-    <div className="dsh-qa-queue" data-dsh-qa-queue="">
+    <div
+      className="dsh-qa-queue"
+      data-dsh-qa-queue=""
+      data-testid="qa-queue-dock"
+    >
       {rows.length > 1 ? (
         <button
           type="button"
           className="dsh-qa-queue__header"
+          data-testid="qa-queue-dock-toggle"
           aria-controls={listId}
           aria-expanded={expanded}
           aria-label={
@@ -220,7 +226,11 @@ export const QaQueueDock = memo(function QaQueueDock(props: QaQueueDockProps) {
       >
         {listVisible
           ? rows.map((row) => (
-              <li key={row.id} className="dsh-qa-queue__row">
+              <li
+                key={row.id}
+                className="dsh-qa-queue__row"
+                data-testid="qa-queue-dock-row"
+              >
                 {editing?.id === row.id ? (
                   <QueueEditor
                     label="Текст сообщения в очереди"
@@ -264,6 +274,7 @@ export const QaQueueDock = memo(function QaQueueDock(props: QaQueueDockProps) {
                         <button
                           type="button"
                           className="dsh-qa-queue__action"
+                          data-testid="qa-queue-dock-save"
                           aria-label="Сохранить сообщение в очереди"
                           title="Сохранить"
                           disabled={!mutable || editing.text.trim() === ""}
@@ -278,6 +289,7 @@ export const QaQueueDock = memo(function QaQueueDock(props: QaQueueDockProps) {
                         <button
                           type="button"
                           className="dsh-qa-queue__action"
+                          data-testid="qa-queue-dock-cancel"
                           aria-label="Отменить правку"
                           title="Отменить"
                           disabled={!mutable}
@@ -295,6 +307,7 @@ export const QaQueueDock = memo(function QaQueueDock(props: QaQueueDockProps) {
                         <button
                           type="button"
                           className="dsh-qa-queue__action"
+                          data-testid="qa-queue-dock-edit"
                           aria-label="Изменить сообщение в очереди"
                           title={
                             row.text === null
@@ -312,6 +325,7 @@ export const QaQueueDock = memo(function QaQueueDock(props: QaQueueDockProps) {
                         <button
                           type="button"
                           className="dsh-qa-queue__action"
+                          data-testid="qa-queue-dock-send-now"
                           aria-label="Отправить сообщение из очереди сразу"
                           title={
                             running
@@ -328,6 +342,7 @@ export const QaQueueDock = memo(function QaQueueDock(props: QaQueueDockProps) {
                         <button
                           type="button"
                           className="dsh-qa-queue__action dsh-qa-queue__action--danger"
+                          data-testid="qa-queue-dock-remove"
                           aria-label="Убрать сообщение из очереди"
                           title="Убрать"
                           disabled={!mutable}

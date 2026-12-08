@@ -33,7 +33,11 @@ export function qaChatPublishedFile(
     }
     if (event.type === "tool/call")
       calls.set(String(event.data.callId), event.data.name);
-    if (event.type !== "tool/result" || event.data.error !== undefined)
+    if (
+      event.type !== "tool/result" ||
+      event.data.error !== undefined ||
+      event.data.message.isError === true
+    )
       continue;
     const name = calls.get(String(event.data.message.source.callId));
     if (name === undefined) continue;
@@ -41,7 +45,7 @@ export function qaChatPublishedFile(
       .map((part) => (part.type === "text" ? part.text : ""))
       .join("\n");
     if (
-      artifactsOfToolResult(name, output).some(
+      artifactsOfToolResult(name, output, event.data.meta, cwd).some(
         (file) => path.resolve(cwd, file.path) === target,
       )
     )

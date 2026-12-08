@@ -97,6 +97,7 @@ function renderInline(nodes: readonly InlineNode[], key: string): ReactNode[] {
             key={nodeKey}
             className="dsh-audit-md__link"
             href={href}
+            data-testid="audit-report-link"
             rel="noreferrer noopener"
             target="_blank"
           >

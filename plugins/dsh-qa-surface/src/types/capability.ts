@@ -157,9 +157,8 @@ export interface QaSubrole {
   /** Additional user-selectable pairs. The default model stays available. */
   readonly allowedModels?: readonly QaModelPair[];
   /**
-   * How many of the stand's slots this role's turns may fill at once, ahead of
-   * the deployment's `session.maxActiveRequests`. 0 lifts the ceiling for this
-   * role's turns; absent keeps the deployment's number.
+   * The queue ceiling this role contributes to its assigned accounts. 0 means
+   * unlimited. An absent value uses the deployment's `session.maxActiveRequests`.
    */
   readonly maxActiveRequests?: number;
   readonly ui?: {
@@ -204,9 +203,8 @@ export interface QaUserAccess {
   /** Overrides the role's alternatives; [] permits only the default model. */
   readonly allowedModels?: readonly QaModelPair[];
   /**
-   * How many of the stand's slots this account's turns may fill at once,
-   * ahead of what its role says. 0 lifts the ceiling for this account's
-   * turns; absent keeps the role's or the deployment's number.
+   * Overrides the most permissive queue ceiling among the account's enabled
+   * roles. 0 makes the account unlimited.
    */
   readonly maxActiveRequests?: number;
 }

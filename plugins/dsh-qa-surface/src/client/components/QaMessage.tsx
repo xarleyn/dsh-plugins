@@ -322,6 +322,7 @@ function FeedbackReasonForm(props: {
           <label key={reason}>
             <input
               type="checkbox"
+              data-testid={`qa-message-feedback-reason-${reason.replaceAll("_", "-")}`}
               checked={reasons.includes(reason)}
               onChange={() =>
                 setReasons((current) =>
@@ -491,7 +492,10 @@ export const QaMessage = memo(
     if (message.role === "system" && message.notice !== undefined) {
       return (
         <details className="dsh-qa-notice" data-testid="qa-message-notice">
-          <summary className="dsh-qa-notice__summary">
+          <summary
+            className="dsh-qa-notice__summary"
+            data-testid="qa-message-notice-toggle"
+          >
             <svg
               className="dsh-qa-notice__icon"
               viewBox="0 0 16 16"

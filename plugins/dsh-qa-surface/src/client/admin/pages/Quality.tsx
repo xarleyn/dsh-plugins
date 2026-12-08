@@ -618,7 +618,9 @@ export function AdminAudit(props: {
               {event.before === undefined &&
               event.after === undefined ? null : (
                 <details data-testid="qa-admin-audit-details">
-                  <summary>Показать изменение</summary>
+                  <summary data-testid="qa-admin-audit-details-summary">
+                    Показать изменение
+                  </summary>
                   <pre data-testid="qa-admin-audit-diff">
                     {event.before ?? "—"}
                     {"\n→\n"}

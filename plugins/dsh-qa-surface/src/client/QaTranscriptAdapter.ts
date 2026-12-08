@@ -333,6 +333,7 @@ function collectTurnArtifacts(
   nodes: readonly ConversationNode[],
   turns: Map<number, TurnBuffer>,
   toolHeads: Map<string, ToolHead>,
+  workspaceRoot: string | undefined,
 ): void {
   let nearestTurn: number | undefined;
   const editGroups = new Map<string, number>();
@@ -378,7 +379,12 @@ function collectTurnArtifacts(
     if (output)
       for (const file of deliveredDocuments(name, output))
         produced.set(file.path, file);
-    for (const artifact of artifactsOfToolResult(name, output)) {
+    for (const artifact of artifactsOfToolResult(
+      name,
+      output,
+      node.meta,
+      workspaceRoot,
+    )) {
       if (name === "spreadsheet_edit") {
         // The input path stays inside the projection. A basename alone would
         // collapse separate uploads or intentionally named alternative outputs.
@@ -820,7 +826,7 @@ export function projectTranscript(
     }
   }
 
-  collectTurnArtifacts(legacy.nodes, turns, toolHeads);
+  collectTurnArtifacts(legacy.nodes, turns, toolHeads, workspaceRoot);
 
   for (const turn of snapshot?.views.get("chat")?.timeline?.turns.values() ??
     []) {

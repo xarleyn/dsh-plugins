@@ -335,6 +335,7 @@ export function OperatorCard({
           <Section
             title="Подсказки получения доступа"
             hint="замена встроенных ссылок провайдеров своими"
+            testId="qa-integrations-credential-help-settings"
           >
             {PROVIDER_IDS.map((provider) => (
               <CredentialHelpSection

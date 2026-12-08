@@ -226,9 +226,21 @@ export class QaProvenanceHost {
       .filter((bundle): bundle is QaTurnSources => bundle !== undefined);
   }
 
-  sourceAllowed(sessionId: string, path: string): boolean {
-    return this.bundles(sessionId).some((bundle) =>
-      bundle.sources.some((source) => source.path === path),
+  sourceAllowed(
+    sessionId: string,
+    path: string,
+    {
+      includeDiscovered = false,
+    }: { readonly includeDiscovered?: boolean } = {},
+  ): boolean {
+    return this.bundles(sessionId).some(
+      (bundle) =>
+        bundle.sources.some((source) => source.path === path) ||
+        (includeDiscovered &&
+          bundle.discovered?.some(
+            (source) =>
+              source.path === path && source.metadata?.searchMatch === true,
+          ) === true),
     );
   }
 

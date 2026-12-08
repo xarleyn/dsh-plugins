@@ -320,6 +320,7 @@ export function ConfigCard(props: ConfigCardProps) {
         {
           type: "button",
           className: "ddi_discard",
+          "data-testid": "doc-impact-discard",
           disabled: !state.dirty || state.saving,
           onClick: props.discard,
         },
@@ -330,6 +331,7 @@ export function ConfigCard(props: ConfigCardProps) {
         {
           type: "button",
           className: "ddi_save",
+          "data-testid": "doc-impact-save",
           disabled: blocked,
           onClick: props.save,
         },

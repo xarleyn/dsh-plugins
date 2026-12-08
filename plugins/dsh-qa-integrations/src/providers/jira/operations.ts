@@ -58,6 +58,7 @@ const CORE_FIELDS: readonly string[] = Object.freeze([
   "resolutiondate",
   "project",
   "issuetype",
+  "security",
 ]);
 
 /** Optional groups `jira_get_issue` can add to the core card. */
@@ -610,6 +611,7 @@ function issueDetail(
   const comment = recordOf(fields["comment"]);
   return compact({
     ...issueSummary(source, context.site),
+    securityRestricted: fields["security"] == null ? undefined : true,
     description: description?.text,
     descriptionTruncated: description?.truncated ? true : undefined,
     affectedVersions: namesOf(fields["versions"]),

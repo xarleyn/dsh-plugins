@@ -66,6 +66,7 @@ export function FieldHead(
             {
               type: "button",
               className: "ddi_reset",
+              "data-testid": `${id}-reset`,
               disabled: disabled,
               onClick: onReset,
             },
@@ -91,6 +92,7 @@ export function TextField(props: DraftProps) {
     ),
     createElement("input", {
       id: props.id,
+      "data-testid": props.id,
       className: state.invalid ? "ddi_input ddi_inputInvalid" : "ddi_input",
       type: "text",
       value: state.text,
@@ -122,6 +124,7 @@ export function TextAreaField(props: TemplateProps) {
     ),
     createElement("textarea", {
       id: props.id,
+      "data-testid": props.id,
       className: state.invalid
         ? "ddi_input ddi_textarea ddi_inputInvalid"
         : "ddi_input ddi_textarea",
@@ -156,6 +159,7 @@ export function NumberField(props: DraftProps) {
     ),
     createElement("input", {
       id: props.id,
+      "data-testid": props.id,
       className: state.invalid ? "ddi_input ddi_inputInvalid" : "ddi_input",
       type: "text",
       inputMode: "numeric",
@@ -193,6 +197,7 @@ export function ChoiceField<V extends string>(props: ChoiceProps<V>) {
       {
         id: props.id,
         className: "ddi_select",
+        "data-testid": props.id,
         value: String(current),
         disabled: props.disabled,
         onChange: function (event: ChangeEvent<HTMLSelectElement>) {
@@ -227,6 +232,7 @@ export function BoolField(props: BoolProps) {
       {
         id: props.id,
         className: "ddi_select",
+        "data-testid": props.id,
         value: current === true ? "true" : "false",
         disabled: props.disabled,
         onChange: function (event: ChangeEvent<HTMLSelectElement>) {

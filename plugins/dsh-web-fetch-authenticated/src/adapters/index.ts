@@ -23,6 +23,7 @@ export interface AdapterRequestContext {
   readonly rules: readonly ResolvedRule[];
   readonly globals: TransportGlobals;
   readonly resolveSecrets: SecretResolver;
+  readonly requireConnector?: ((url: URL) => void) | undefined;
   readonly signal?: AbortSignal;
 }
 

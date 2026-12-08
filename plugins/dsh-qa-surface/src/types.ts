@@ -15,6 +15,7 @@ export type * from "./types/answer-review.js";
 export type { QaAnswerMode } from "./shared/answer-modes.js";
 export type * from "./types/quality.js";
 export type * from "./types/admin.js";
+export type * from "./types/maintenance.js";
 export type {
   QaSourceEvidence,
   QaSourceKind,

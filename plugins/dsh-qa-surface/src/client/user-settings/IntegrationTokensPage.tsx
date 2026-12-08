@@ -131,6 +131,7 @@ export function QaIntegrationTokensPage(props: {
     >
       <select
         aria-label={label}
+        data-testid="qa-settings-tokens-folder-select"
         value={selected?.id ?? ""}
         disabled={disabled}
         onChange={(event) => onChange(folderOf(event.currentTarget.value))}
@@ -278,6 +279,7 @@ export function QaIntegrationTokensPage(props: {
           >
             <input
               className="dsh-qa-settings__code"
+              data-testid="qa-settings-tokens-secret-input"
               value={issued.token}
               readOnly
               onFocus={(event) => event.currentTarget.select()}
@@ -320,6 +322,7 @@ export function QaIntegrationTokensPage(props: {
               hint="По нему вы отличите токены в списке: например, «мост заявок»."
             >
               <input
+                data-testid="qa-settings-tokens-label-input"
                 value={label}
                 maxLength={QA_SERVICE_TOKEN_LABEL_MAX}
                 placeholder="мост заявок"
@@ -366,6 +369,7 @@ export function QaIntegrationTokensPage(props: {
               hint={`От ${String(QA_SERVICE_TOKEN_TTL_DAYS_MIN)} до ${String(QA_SERVICE_TOKEN_TTL_DAYS_MAX)}; по умолчанию — срок вашей сессии.`}
             >
               <select
+                data-testid="qa-settings-tokens-ttl-select"
                 value={days}
                 onChange={(event) => setDays(Number(event.currentTarget.value))}
               >
@@ -382,6 +386,7 @@ export function QaIntegrationTokensPage(props: {
             >
               <input
                 type="checkbox"
+                data-testid="qa-settings-tokens-clarifications-input"
                 checked={allowClarifications}
                 onChange={(event) =>
                   setAllowClarifications(event.currentTarget.checked)
@@ -527,6 +532,7 @@ export function QaIntegrationTokensPage(props: {
                             >
                               <input
                                 type="checkbox"
+                                data-testid="qa-settings-tokens-row-clarifications-input"
                                 checked={token.allowClarifications !== false}
                                 disabled={updating === token.id}
                                 onChange={(event) => {

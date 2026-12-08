@@ -52,6 +52,17 @@ function fixture(overrides: QaSurfaceConfig["accounts"] = {}) {
   let badSignature = false;
   let tokenRequests = 0;
   let jwksRequests = 0;
+  const signIdToken = (payload: Record<string, unknown>) => {
+    const data =
+      Buffer.from(JSON.stringify({ alg: "RS256", kid: "test-key" })).toString(
+        "base64url",
+      ) +
+      "." +
+      Buffer.from(JSON.stringify(payload)).toString("base64url");
+    const signature = sign("RSA-SHA256", Buffer.from(data), pair.privateKey);
+    if (badSignature) signature[0] = (signature[0] ?? 0) ^ 1;
+    return data + "." + signature.toString("base64url");
+  };
   const json = (body: unknown) =>
     new Response(JSON.stringify(body), {
       headers: { "content-type": "application/json" },
@@ -78,13 +89,34 @@ function fixture(overrides: QaSurfaceConfig["accounts"] = {}) {
     if (destination.pathname.endsWith("/token")) {
       tokenRequests++;
       const body = new URLSearchParams(String(init?.body));
+      const grant = body.get("grant_type");
+      const now = Math.floor(Date.now() / 1000);
+      if (grant === "refresh_token") {
+        expect(body.get("refresh_token")).toBe("synthetic-refresh-1");
+        return json({
+          token_type: "Bearer",
+          access_token: "synthetic-access-token-2",
+          expires_in: 600,
+          refresh_token: "synthetic-refresh-2",
+          id_token: signIdToken({
+            iss: issuer,
+            aud: clientId,
+            sub: "directory-subject",
+            iat: now,
+            exp: now + 600,
+            email: "reader@example.com",
+            email_verified: true,
+            name: "Demo Reader",
+            ...claims,
+          }),
+        });
+      }
       expect(body.get("redirect_uri")).toBe(redirectUri);
       expect(
         createHash("sha256")
           .update(body.get("code_verifier") ?? "")
           .digest("base64url"),
       ).toBe(authorization.searchParams.get("code_challenge"));
-      const now = Math.floor(Date.now() / 1000);
       const payload = {
         iss: issuer,
         aud: clientId,
@@ -97,19 +129,12 @@ function fixture(overrides: QaSurfaceConfig["accounts"] = {}) {
         name: "Demo Reader",
         ...claims,
       };
-      const data =
-        Buffer.from(JSON.stringify({ alg: "RS256", kid: "test-key" })).toString(
-          "base64url",
-        ) +
-        "." +
-        Buffer.from(JSON.stringify(payload)).toString("base64url");
-      const signature = sign("RSA-SHA256", Buffer.from(data), pair.privateKey);
-      if (badSignature) signature[0] = (signature[0] ?? 0) ^ 1;
       return json({
         token_type: "Bearer",
         access_token: "synthetic-access-token",
         expires_in: 600,
-        id_token: data + "." + signature.toString("base64url"),
+        refresh_token: "synthetic-refresh-1",
+        id_token: signIdToken(payload),
       });
     }
     throw new Error("Unexpected fixture endpoint");
@@ -128,6 +153,11 @@ function fixture(overrides: QaSurfaceConfig["accounts"] = {}) {
     authorization = new URL(start.authorizationUrl);
     return start;
   }
+  async function beginSilent(token: string) {
+    const start = await service.startSilent(token);
+    authorization = new URL(start.authorizationUrl);
+    return start;
+  }
   function callback(state = authorization.searchParams.get("state") ?? "") {
     return service.callback(
       new URL(redirectUri).pathname +
@@ -139,6 +169,7 @@ function fixture(overrides: QaSurfaceConfig["accounts"] = {}) {
     service,
     accounts,
     begin,
+    beginSilent,
     callback,
     setClaims: (value: Record<string, unknown>) => {
       claims = value;
@@ -181,6 +212,96 @@ describe("QA OIDC protocol with signed provider responses", () => {
     expect(() =>
       f.accounts.login(session.user.email, "any-password"),
     ).toThrow();
+  });
+
+  it("renews with the provider refresh token and rotates the stored one", async () => {
+    vi.useFakeTimers();
+    const f = fixture({
+      oidc: {
+        enabled: true,
+        issuer,
+        clientId,
+        redirectUri,
+        renewal: {
+          enabled: true,
+          refresh: true,
+          silent: true,
+          maxSessionSeconds: 3600,
+        },
+      },
+    });
+    const start = await f.begin();
+    const location = new URL(await f.callback());
+    const handoff =
+      new URLSearchParams(location.hash.slice(1)).get("qa-oidc") ?? "";
+    const session = f.service.complete(handoff, start.completionKey);
+    vi.setSystemTime(Date.now() + 120_000);
+    const refreshed = await f.service.refresh(session.token);
+    expect(refreshed.user.id).toBe(session.user.id);
+    expect(f.accounts.verifyToken(refreshed.token)).toBe(session.user.id);
+    expect(f.accounts.oidcRefreshContext(refreshed.token)?.refreshToken).toBe(
+      "synthetic-refresh-2",
+    );
+    expect(f.requests().tokenRequests).toBe(2);
+  });
+
+  it("renews through prompt=none and replaces the previous session", async () => {
+    const f = fixture({
+      oidc: {
+        enabled: true,
+        issuer,
+        clientId,
+        redirectUri,
+        renewal: {
+          enabled: true,
+          refresh: false,
+          silent: true,
+          maxSessionSeconds: 3600,
+        },
+      },
+    });
+    const start = await f.begin();
+    const location = new URL(await f.callback());
+    const handoff =
+      new URLSearchParams(location.hash.slice(1)).get("qa-oidc") ?? "";
+    const session = f.service.complete(handoff, start.completionKey);
+    const silent = await f.beginSilent(session.token);
+    expect(new URL(silent.authorizationUrl).searchParams.get("prompt")).toBe(
+      "none",
+    );
+    const silentLocation = new URL(await f.callback());
+    const nextHandoff =
+      new URLSearchParams(silentLocation.hash.slice(1)).get("qa-oidc") ?? "";
+    const next = f.service.complete(nextHandoff, silent.completionKey);
+    expect(next.user.id).toBe(session.user.id);
+    expect(f.accounts.verifyToken(next.token)).toBe(session.user.id);
+    expect(f.accounts.verifyToken(session.token)).toBeNull();
+  });
+
+  it("returns a gate marker when silent re-auth is refused", async () => {
+    const f = fixture({
+      oidc: {
+        enabled: true,
+        issuer,
+        clientId,
+        redirectUri,
+        renewal: { enabled: true, refresh: false, silent: true },
+      },
+    });
+    const start = await f.begin();
+    const location = new URL(await f.callback());
+    const handoff =
+      new URLSearchParams(location.hash.slice(1)).get("qa-oidc") ?? "";
+    const session = f.service.complete(handoff, start.completionKey);
+    const silent = await f.service.startSilent(session.token);
+    const state =
+      new URL(silent.authorizationUrl).searchParams.get("state") ?? "";
+    const refused = await f.service.callback(
+      "/qa/oidc/callback?error=login_required&state=" +
+        encodeURIComponent(state),
+    );
+    expect(new URL(refused).hash).toBe("#qa-oidc-error=login_required");
+    expect(f.requests().tokenRequests).toBe(1);
   });
 
   it.each([

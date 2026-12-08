@@ -60,7 +60,7 @@ import {
   serviceTokenMatches,
   type QaServiceTokenScope,
 } from "./service-token.js";
-import { mintToken, verifyToken } from "./token.js";
+import { decodeTokenPayload, mintToken, verifyToken } from "./token.js";
 
 export { QaAccountsError } from "./errors.js";
 export type { QaAccountsErrorReason } from "./errors.js";
@@ -68,6 +68,18 @@ export { defaultAccountsFilePath } from "./file.js";
 // The read shapes are declared with the other wire types, because the client
 // bundle renders them too; they stay re-exported here for the operator CLI.
 export type { QaIssuedServiceToken, QaServiceTokenSummary } from "../types.js";
+
+/** Server-side facts a provider refresh needs for one live QA session. */
+export interface QaOidcRefreshContext {
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly chainStartedAt: number;
+  readonly refreshToken: string;
+  readonly refreshExpiresAt: number;
+  readonly issuer: string;
+  readonly subject: string;
+  readonly user: StoredUser;
+}
 
 export interface QaAccountsOptions {
   readonly onRemovalRecoveryError?: (error: unknown) => void;
@@ -474,6 +486,13 @@ export class QaAccounts {
     role: QaAccountRole;
     expiresAt: number;
     autoProvision: boolean;
+    /** Provider refresh token, stored encrypted with the new session. */
+    refreshToken?: string;
+    refreshExpiresAt?: number;
+    /** First sign-in of the renewal chain; every renewal is capped from it. */
+    chainStartedAt?: number;
+    /** Silent re-auth replaces the browser's old session with the new one. */
+    replaceSessionId?: string;
   }): QaAccountSession {
     if (
       !this.oidcEnabled ||
@@ -486,32 +505,75 @@ export class QaAccounts {
     const id = this.database.oidcUserId(identity.issuer, identity.subject);
     let user = this.file.users.find((candidate) => candidate.id === id);
     if (!user) {
-      if (!identity.autoProvision || this.userByEmail(identity.email)) {
-        throw new QaAccountsError(
-          "forbidden",
-          "corporate account requires operator linking",
+      const existing = this.userByEmail(identity.email);
+      if (existing) {
+        if (!identity.autoProvision) {
+          throw new QaAccountsError(
+            "forbidden",
+            "corporate account requires operator linking",
+          );
+        }
+        if (existing.disabled === true) {
+          throw new QaAccountsError("account-disabled", "account disabled");
+        }
+        if (this.database.isOidcUser(existing.id)) {
+          throw new QaAccountsError(
+            "forbidden",
+            "corporate account is already linked",
+          );
+        }
+        const linked: StoredUser = {
+          ...existing,
+          authMethod: "oidc",
+          passwordHash: hashPassword(randomBytes(32).toString("hex")),
+          tokenVersion: (existing.tokenVersion ?? 0) + 1,
+        };
+        this.database.attachOidcIdentity(
+          identity.issuer,
+          identity.subject,
+          linked,
+          false,
         );
+        this.file = {
+          ...this.file,
+          users: this.file.users.map((entry) =>
+            entry.id === linked.id ? linked : entry,
+          ),
+        };
+        user = linked;
+      } else {
+        if (!identity.autoProvision) {
+          throw new QaAccountsError(
+            "forbidden",
+            "corporate account requires operator linking",
+          );
+        }
+        user = {
+          id: randomUUID(),
+          email: identity.email,
+          displayName: identity.displayName,
+          role: identity.role,
+          passwordHash: hashPassword(randomBytes(32).toString("hex")),
+          createdAt: new Date().toISOString(),
+          lastLoginAt: null,
+          tokenVersion: 0,
+        };
+        this.database.attachOidcIdentity(
+          identity.issuer,
+          identity.subject,
+          user,
+          true,
+        );
+        this.file = { ...this.file, users: [...this.file.users, user] };
       }
-      user = {
-        id: randomUUID(),
-        email: identity.email,
-        displayName: identity.displayName,
-        role: identity.role,
-        passwordHash: hashPassword(randomBytes(32).toString("hex")),
-        createdAt: new Date().toISOString(),
-        lastLoginAt: null,
-        tokenVersion: 0,
-      };
-      this.database.attachOidcIdentity(
-        identity.issuer,
-        identity.subject,
-        user,
-        true,
-      );
-      this.file = { ...this.file, users: [...this.file.users, user] };
     }
     if (user.disabled)
       throw new QaAccountsError("account-disabled", "account disabled");
+    const now = Date.now();
+    const chainStartedAt =
+      identity.chainStartedAt === undefined
+        ? now
+        : Math.min(identity.chainStartedAt, now);
     const sid = randomUUID();
     const updated = this.database.authenticateOidc(
       user.id,
@@ -520,9 +582,19 @@ export class QaAccounts {
       identity.role,
       sid,
       identity.expiresAt,
+      chainStartedAt,
+      identity.refreshToken,
+      identity.refreshExpiresAt,
     );
     if (!updated)
       throw new QaAccountsError("account-disabled", "account disabled");
+    if (
+      identity.replaceSessionId !== undefined &&
+      identity.replaceSessionId !== sid &&
+      this.database.oidcSessionUser(identity.replaceSessionId) === updated.id
+    ) {
+      this.database.revokeOidcSession(identity.replaceSessionId);
+    }
     this.file = {
       ...this.file,
       users: this.file.users.map((entry) =>
@@ -540,7 +612,136 @@ export class QaAccounts {
     };
   }
 
-  /** Operator-confirmed attachment preserves ownership and revokes old credentials. */
+  /** Server-side facts a provider refresh needs for one live QA session. */
+  oidcRefreshContext(token: string): QaOidcRefreshContext | null {
+    const file = this.authState();
+    const payload = decodeTokenPayload(file.secret, token);
+    if (payload === null || payload.sid === undefined) return null;
+    const user = file.users.find((candidate) => candidate.id === payload.uid);
+    if (
+      user === undefined ||
+      user.disabled === true ||
+      payload.ver !== (user.tokenVersion ?? 0)
+    )
+      return null;
+    const session = this.database.oidcSession(payload.sid, user.id);
+    const identity = this.database.oidcIdentityForUser(user.id);
+    const refresh = this.database.oidcRefreshToken(payload.sid, user.id);
+    if (
+      session === undefined ||
+      identity === undefined ||
+      refresh === undefined
+    )
+      return null;
+    return {
+      userId: user.id,
+      sessionId: payload.sid,
+      chainStartedAt:
+        session.chainStartedAt > 0 ? session.chainStartedAt : Date.now(),
+      refreshToken: refresh.token,
+      refreshExpiresAt: refresh.expiresAt,
+      issuer: identity.issuer,
+      subject: identity.subject,
+      user,
+    };
+  }
+
+  /**
+   * Server-side facts a silent re-auth needs. Unlike a refresh this does not
+   * require a stored provider refresh token: the old session only supplies the
+   * renewal chain and the session the new login replaces.
+   */
+  oidcSilentContext(token: string): {
+    readonly userId: string;
+    readonly sessionId: string;
+    readonly chainStartedAt: number;
+  } | null {
+    const file = this.authState();
+    const payload = decodeTokenPayload(file.secret, token);
+    if (payload === null || payload.sid === undefined) return null;
+    const user = file.users.find((candidate) => candidate.id === payload.uid);
+    if (
+      user === undefined ||
+      user.disabled === true ||
+      payload.ver !== (user.tokenVersion ?? 0)
+    )
+      return null;
+    const session = this.database.oidcSession(payload.sid, user.id);
+    if (session === undefined) return null;
+    return {
+      userId: user.id,
+      sessionId: payload.sid,
+      chainStartedAt:
+        session.chainStartedAt > 0 ? session.chainStartedAt : Date.now(),
+    };
+  }
+
+  /** Extend one session after a provider refresh and mint its new QA token. */
+  commitOidcRefresh(
+    context: QaOidcRefreshContext,
+    identity: {
+      readonly email: string;
+      readonly displayName: string;
+      readonly role: QaAccountRole;
+      readonly expiresAt: number;
+    },
+    refreshToken?: string,
+    refreshExpiresAt?: number,
+  ): QaAccountSession {
+    if (
+      !Number.isFinite(identity.expiresAt) ||
+      identity.expiresAt <= Date.now() ||
+      identity.expiresAt > Date.now() + 3_600_000
+    )
+      throw new QaAccountsError("forbidden", "invalid corporate session");
+    this.reloadIfChanged();
+    const currentIdentity = this.database.oidcIdentityForUser(context.userId);
+    if (
+      currentIdentity === undefined ||
+      currentIdentity.issuer !== context.issuer ||
+      currentIdentity.subject !== context.subject
+    )
+      throw new QaAccountsError("forbidden", "corporate identity changed");
+    const updated = this.database.refreshOidcSession({
+      sessionId: context.sessionId,
+      userId: context.userId,
+      email: identity.email,
+      displayName: identity.displayName,
+      role: identity.role,
+      expiresAt: identity.expiresAt,
+      chainStartedAt: context.chainStartedAt,
+      ...(refreshToken === undefined ? {} : { refreshToken }),
+      ...(refreshExpiresAt === undefined ? {} : { refreshExpiresAt }),
+    });
+    if (!updated)
+      throw new QaAccountsError("account-disabled", "account disabled");
+    this.file = {
+      ...this.file,
+      users: this.file.users.map((entry) =>
+        entry.id === updated.id ? updated : entry,
+      ),
+    };
+    return {
+      token: mintToken(this.file.secret, {
+        uid: updated.id,
+        ver: updated.tokenVersion ?? 0,
+        exp: identity.expiresAt,
+        sid: context.sessionId,
+      }),
+      user: toPublic(updated),
+    };
+  }
+
+  /** The provider refresh token behind a live token, for logout revocation. */
+  oidcRefreshForLogout(token: string): string | undefined {
+    return this.oidcRefreshContext(token)?.refreshToken;
+  }
+
+  /** Drop a refresh token after the provider rejected it (invalid_grant). */
+  clearOidcRefresh(sessionId: string, userId: string): void {
+    this.database.deleteOidcRefresh(sessionId, userId);
+  }
+
   linkOidcIdentity(
     email: string,
     issuer: string,

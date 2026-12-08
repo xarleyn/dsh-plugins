@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { ToolExecution } from "@deepseek-ai/dsh-tools";
 import { describe, expect, it } from "vitest";
 import { QaAttestationError } from "../../src/attestation.js";
 import { resolveConfig } from "../../src/resolve-config.js";
@@ -15,6 +16,7 @@ import { QaPolicyAdmission } from "../../src/secure-session.js";
 function world(
   options: {
     live?: boolean;
+    research?: boolean;
     fail?: string;
     capability?: readonly string[];
     /** Tools the deployment does not mount, though its config names them. */
@@ -26,25 +28,62 @@ function world(
     allow?: readonly string[];
     /** The Host's words for an identity subagent routing owns. */
     routed?: string;
+    migrate?: { enforceFixedModel: boolean };
   } = {},
 ) {
   const workspace = mkdtempSync(path.join(tmpdir(), "qa-resume-"));
   const session = {
     id: "session-cold",
-    header: { id: "session-cold", cwd: workspace, createdAt: Date.now() },
+    header: {
+      id: "session-cold",
+      cwd: workspace,
+      createdAt: Date.now(),
+      ...(options.research ? { agentPreset: "qa-research" } : {}),
+    },
     surface: { nodes: [] },
     eventAt: () => undefined,
   };
   const restricted: string[][] = [];
+  const hidden: string[][] = [];
+  const guards: Array<(execution: ToolExecution) => string | undefined> = [];
+  const toolNames = ["domain_expert", "subagent", "wait_agent", "job_output"];
+  let onToolsChange: (() => void) | undefined;
+  const mountTool = (name: string) => {
+    toolNames.push(name);
+    onToolsChange?.();
+  };
+  const oldModel = { provider: "local", model: "old" };
+  const newModel = { provider: "local", model: "new" };
+  let selected = oldModel;
+  const selections: (typeof newModel)[] = [];
   const agent = {
     session,
     options: {},
+    status: "idle",
+    ...(options.migrate === undefined
+      ? {}
+      : {
+          model: {
+            current: () => selected,
+            select: (pair: typeof newModel) => {
+              selected = pair;
+              selections.push(pair);
+            },
+          },
+          runMaintenance: <T>(job: (signal: AbortSignal) => Promise<T>) =>
+            job(new AbortController().signal),
+        }),
     ctx: {
-      on: () => () => undefined,
+      on: (name: string, handler: () => void) => {
+        if (name === "tools/change") onToolsChange = handler;
+        return () => undefined;
+      },
       tools: {
         guard: () => () => undefined,
-        restrict: (request: { allow: string[] }) => {
-          restricted.push([...request.allow]);
+        definitions: () => toolNames.map((name) => ({ name })),
+        restrict: (request: { allow?: string[]; deny?: string[] }) => {
+          if (request.allow) restricted.push([...request.allow]);
+          if (request.deny) hidden.push([...request.deny]);
           return () => undefined;
         },
       },
@@ -70,7 +109,11 @@ function world(
   const context = {
     on: () => () => undefined,
     agents: { get: () => (options.live === true ? agent : undefined) },
+    llm: { resolveCallConfig: async (selection: unknown) => selection },
     sessionController: {
+      modelCatalog: async () => ({
+        groups: [{ id: newModel.provider, models: [{ id: newModel.model }] }],
+      }),
       resolveAgent: async () => {
         resolved.count += 1;
         if (options.routed !== undefined) {
@@ -92,7 +135,10 @@ function world(
       set: () => undefined,
     },
     tools: {
-      guard: () => () => undefined,
+      guard: (guard: (execution: ToolExecution) => string | undefined) => {
+        guards.push(guard);
+        return () => undefined;
+      },
       get: (name: string) =>
         options.unmounted?.includes(name) === true ? undefined : {},
     },
@@ -101,8 +147,19 @@ function world(
     context as never,
     () =>
       resolveConfig({
-        session: { workspaceId: "workspace-1" },
-        lockdown: { toolPolicy: { allow: [...(options.allow ?? ["read"])] } },
+        session: {
+          workspaceId: "workspace-1",
+          ...(options.migrate === undefined
+            ? {}
+            : {
+                ...newModel,
+                modelReplacements: [{ from: oldModel, to: newModel }],
+              }),
+        },
+        lockdown: {
+          toolPolicy: { allow: [...(options.allow ?? ["read"])] },
+          ...(options.migrate ?? {}),
+        },
         sources:
           options.sources === true
             ? {
@@ -149,10 +206,45 @@ function world(
             }),
           }) as never,
   );
-  return { admission, restricted, resolved, logged, levels };
+  const delegationDenial = (name: string, args: unknown = {}) =>
+    guards
+      .map((guard) =>
+        guard({ agent, name, arguments: args } as unknown as ToolExecution),
+      )
+      .find(Boolean);
+  return {
+    admission,
+    restricted,
+    hidden,
+    resolved,
+    logged,
+    levels,
+    selections,
+    delegationDenial,
+    mountTool,
+  };
 }
 
 describe("agent materialization in policy admission", () => {
+  it.each([false, true])(
+    "replaces the retired model when reopening a chat with a fixed model of %s",
+    async (enforceFixedModel) => {
+      const { admission, selections } = world({
+        migrate: { enforceFixedModel },
+      });
+      try {
+        const proofs = await Promise.all([
+          admission.secureSession("token", "session-cold"),
+          admission.secureSession("token", "session-cold"),
+        ]);
+        expect(proofs.map((proof) => proof.modelMatches)).toEqual([true, true]);
+        expect(selections).toEqual([{ provider: "local", model: "new" }]);
+      } finally {
+        admission.dispose();
+      }
+    },
+  );
+
   it("resumes the agent of a session the Host has not materialized", async () => {
     const { admission, restricted, resolved } = world();
     const proof = await admission.secureSession("token", "session-cold");
@@ -165,6 +257,56 @@ describe("agent materialization in policy admission", () => {
     // The policy is pinned on the RESUMED agent, not on a phantom.
     expect(restricted).toEqual([["read"]]);
     admission.dispose();
+  });
+
+  it("reinstates foreground-only delegation when reopening a QA Research session", async () => {
+    const ordinary = world({
+      allow: ["domain_expert", "subagent", "wait_agent", "job_output"],
+    });
+    const research = world({
+      research: true,
+      allow: ["domain_expert", "subagent", "wait_agent", "job_output"],
+    });
+    try {
+      await ordinary.admission.secureSession("token", "session-cold");
+      await research.admission.secureSession("token", "session-cold");
+      expect(research.resolved.count).toBe(1);
+      expect(research.hidden).toEqual([
+        ["job_output", "subagent", "wait_agent"],
+      ]);
+      expect(research.restricted).toEqual([["domain_expert"]]);
+      research.mountTool("job_list");
+      expect(research.hidden.at(-1)).toEqual([
+        "job_list",
+        "job_output",
+        "subagent",
+        "wait_agent",
+      ]);
+      expect(research.delegationDenial("domain_expert")).toBeUndefined();
+      expect(
+        research.delegationDenial("domain_expert", { background: true }),
+      ).toContain("current turn");
+      expect(research.delegationDenial("job_output")).toContain("current turn");
+      for (const legacy of [
+        "qa_subagent",
+        "qa_list_subagent_models",
+        "subagent_fork",
+        "research_corporate",
+        "research_kb",
+        "research_code",
+      ]) {
+        research.mountTool(legacy);
+        expect(research.hidden.at(-1)).toContain(legacy);
+        expect(research.delegationDenial(legacy)).toContain("current turn");
+      }
+      expect(ordinary.hidden).toEqual([]);
+      expect(
+        ordinary.delegationDenial("domain_expert", { background: true }),
+      ).toBeUndefined();
+    } finally {
+      ordinary.admission.dispose();
+      research.admission.dispose();
+    }
   });
 
   it("keeps the live agent when the Host already holds one", async () => {

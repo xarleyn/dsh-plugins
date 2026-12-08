@@ -2,6 +2,7 @@ import {
   privateWorkbookReviewer,
   workbookReviewEvidence,
 } from "./private-workbook-review.js";
+import { connectorEvidence } from "./adapters/connector-evidence.js";
 /**
  * The gate itself (`SPEC.md`, "shouldReview()", "Revision behavior",
  * "Failure policy").
@@ -116,6 +117,7 @@ interface GateSessionState {
   lastTurn: number;
   /** One failure-policy steer per user turn — failure steers must not loop. */
   failureSteered: boolean;
+  terminalQualification?: true | undefined;
   /**
    * Findings of the completed revision rounds of this user turn, oldest
    * first. Each round's reviewer receives them so it verifies their
@@ -243,8 +245,16 @@ export class AnswerReviewGate {
     // and the round counter died on every such change, so a candidate that had
     // already passed was reviewed again and each turn handed out a fresh round
     // budget — the reported loop.
-    const collected = collectCandidate(agent.session, this.deps.fileReadPath);
-    const state = this.stateFor(sessionId, collected?.requestSeq ?? null, turn);
+    const collected = collectCandidate(
+      agent.session,
+      this.deps.fileReadPath,
+      turn,
+    );
+    const state =
+      collected === null
+        ? this.states.get(sessionId)
+        : this.stateFor(sessionId, collected.requestSeq, turn);
+    if (state !== undefined) state.lastTurn = turn;
     if (
       config.trackBackgroundDelegations &&
       this.delegation.pendingCount(sessionId) > 0
@@ -257,7 +267,7 @@ export class AnswerReviewGate {
       return "suppressed-pending-work";
     }
 
-    if (collected === null) return null;
+    if (collected === null || state === undefined) return null;
     const targets = documentTargets(
       agent.session,
       collected.requestSeq,
@@ -292,8 +302,13 @@ export class AnswerReviewGate {
       this.publishReceipt(agent, state, hash, "waived");
       return "waived";
     }
+    if (state.terminalQualification) {
+      this.publishReceipt(agent, state, hash, "failure");
+      return "failure";
+    }
     if (
       collected.text.length < config.minCandidateChars &&
+      !collected.alsoRequestsInput &&
       targets.length === 0
     )
       return null;
@@ -379,20 +394,33 @@ export class AnswerReviewGate {
     const existing = this.inFlight.get(key);
     if (existing !== undefined) return null;
     state.reviewing = true;
-    const run = this.runReview(
-      agent,
-      sessionId,
-      turn,
-      hash,
-      collected,
-      targets,
-      state,
-      signal,
-      config,
-    ).finally(() => {
-      state.reviewing = false;
-      this.inFlight.delete(key);
-    });
+    const attempt = (retryDeadline: boolean) =>
+      this.runReview(
+        agent,
+        sessionId,
+        turn,
+        hash,
+        collected,
+        targets,
+        state,
+        signal,
+        config,
+        retryDeadline,
+      );
+    const run = attempt(true)
+      .then(async (outcome): Promise<BoundaryOutcome> => {
+        if (outcome !== "retry-timeout") return outcome;
+        if (signal.aborted) {
+          this.publishReceipt(agent, state, hash, "cancelled");
+          return "failure";
+        }
+        const retried = await attempt(false);
+        return retried === "retry-timeout" ? "failure" : retried;
+      })
+      .finally(() => {
+        state.reviewing = false;
+        this.inFlight.delete(key);
+      });
     this.inFlight.set(key, run);
     return run;
   }
@@ -407,7 +435,8 @@ export class AnswerReviewGate {
     state: GateSessionState,
     signal: AbortSignal,
     config: ResolvedAnswerReviewGateConfig,
-  ): Promise<BoundaryOutcome> {
+    retryDeadline: boolean,
+  ): Promise<BoundaryOutcome | "retry-timeout"> {
     const startedAt = this.deps.now();
     const route = config.workbookReview;
     const evidence = route
@@ -427,12 +456,21 @@ export class AnswerReviewGate {
     const forwardAbort = () => round.abort(signal.reason);
     if (signal.aborted) round.abort(signal.reason);
     else signal.addEventListener("abort", forwardAbort, { once: true });
+    const excerpts =
+      evidence === undefined
+        ? connectorEvidence(
+            agent.session,
+            collected,
+            config.connectorEvidence ?? [],
+          )
+        : undefined;
     const input: ReviewInput = {
       onRecovery: () => {
         if (!round.signal.aborted)
           this.publishReceipt(agent, state, hash, "recovering");
       },
       conversationContext: reviewConversationContext(agent.session),
+      ...(excerpts === undefined ? {} : { connectorEvidence: excerpts }),
       ...(primaryReviewTools(agent) === undefined
         ? {}
         : { primaryTools: primaryReviewTools(agent)! }),
@@ -457,7 +495,12 @@ export class AnswerReviewGate {
     });
     let verdict: ReviewVerdict;
     let protocolAttemptCounted = false;
-    this.publishReceipt(agent, state, hash, "reviewing");
+    this.publishReceipt(
+      agent,
+      state,
+      hash,
+      retryDeadline ? "reviewing" : "recovering",
+    );
     try {
       state.documentSubjects = undefined;
       state.verifiedDocument = undefined;
@@ -598,6 +641,10 @@ export class AnswerReviewGate {
           round: state.round - 1,
           timeoutMs: config.reviewer.roundTimeoutMs,
         });
+        if (retryDeadline && state.round < config.maxReviewRounds) {
+          this.publishReceipt(agent, state, hash, "recovering");
+          return "retry-timeout";
+        }
       }
       return this.applyFailurePolicy(
         agent,
@@ -717,9 +764,11 @@ export class AnswerReviewGate {
     if (config.failMode === "open") return "failure";
     if (state.failureSteered) return "failure";
     state.failureSteered = true;
+    if (this.deps.publishStatus !== undefined)
+      state.terminalQualification = true;
     const text =
       config.failMode === "closed"
-        ? renderClosedModeSteer(reason)
+        ? renderClosedModeSteer(reason, this.deps.publishStatus !== undefined)
         : renderQualificationSteer(reason);
     this.deps.steerMessage(
       agent,
@@ -850,6 +899,7 @@ export class AnswerReviewGate {
       existing.userTurn = userTurn;
       existing.round = 0;
       existing.failureSteered = false;
+      existing.terminalQualification = undefined;
       existing.answerShapeSteered = false;
       existing.lastPass = undefined;
       existing.documentSubjects = undefined;

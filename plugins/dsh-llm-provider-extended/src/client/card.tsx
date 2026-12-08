@@ -87,13 +87,17 @@ export function ProviderCard({ settingsForm }: ProviderCardFace): ReactElement {
         credential reference below; keys stay in the Host credential store or
         launch environment.
       </p>
-      <div className="provider-extended__routes">
+      <div
+        className="provider-extended__routes"
+        data-testid="llm-provider-routes"
+      >
         {Object.entries(providers).map(([id, p]) => (
           <button
             type="button"
             disabled={busy}
             aria-pressed={selection === id}
             key={id}
+            data-testid="llm-provider-route-option"
             onClick={() => {
               setSelection(id);
               setEditRevision(snapshot.revision);
@@ -107,6 +111,7 @@ export function ProviderCard({ settingsForm }: ProviderCardFace): ReactElement {
         <label>
           New provider route
           <input
+            data-testid="llm-provider-new-route"
             value={route}
             disabled={!writable}
             onChange={(e) => setRoute(e.target.value)}
@@ -115,6 +120,7 @@ export function ProviderCard({ settingsForm }: ProviderCardFace): ReactElement {
         </label>
         <button
           type="button"
+          data-testid="llm-provider-add-route"
           disabled={
             !writable ||
             !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(route) ||

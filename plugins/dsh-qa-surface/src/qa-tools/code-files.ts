@@ -8,6 +8,13 @@ import {
 import { pathIsInside } from "../user-workspace.js";
 import { searchCodeNative, type CodeHit } from "./code-search-native.js";
 
+type SearchStop =
+  "complete" | "match-limit" | "scan-limit" | "byte-limit" | "native-limit";
+
+function readArguments(source: string, hit: CodeHit) {
+  return { ...hit, read: { source, path: hit.path, from: hit.line } };
+}
+
 export interface CodeExecution {
   readonly agent?: {
     readonly session?: {
@@ -176,9 +183,13 @@ export async function readCode(
   const count = boundedInteger(args.lines, 120, 400);
   const window: string[] = [];
   let used = 0;
+  let byteLimited = false;
   for (const line of lines.slice(from - 1, from - 1 + count)) {
     const size = Buffer.byteLength(line) + 1;
-    if (used + size > RESULT_BYTES) break;
+    if (used + size > RESULT_BYTES) {
+      byteLimited = true;
+      break;
+    }
     used += size;
     window.push(line);
   }
@@ -193,6 +204,10 @@ export async function readCode(
     totalLines: lines.length,
     text: window.join("\n"),
     truncated: from > 1 || from + window.length <= lines.length,
+    ...(byteLimited ? { byteLimited: true } : {}),
+    ...(window.length && from + window.length <= lines.length
+      ? { nextFrom: from + window.length }
+      : {}),
   };
 }
 
@@ -212,7 +227,14 @@ export async function searchCode(
       "query must be a non-empty literal of at most 512 characters.",
     );
   const query = args.query.toLowerCase();
-  const start = await target(scope, args.path ?? "");
+  const start = await target(scope, args.path ?? "").catch((error: unknown) => {
+    signal?.throwIfAborted();
+    if (!(error instanceof Error) || args.path === undefined) throw error;
+    throw new Error(
+      `${error.message} Retry the exact symbol without path: code_search(${JSON.stringify({ source: scope.source.id, query: args.query })}).`,
+      { cause: error },
+    );
+  });
   const limit = boundedInteger(args.limit, 20, 100);
   const identity = {
     source: scope.source.id,
@@ -228,15 +250,33 @@ export async function searchCode(
     signal,
   );
   signal?.throwIfAborted();
-  if (native) return { ...identity, ...native };
-  const hits: CodeHit[] = [];
+  const hits: ReturnType<typeof readArguments>[] = [];
+  let used = 0;
+  if (native) {
+    let stop: SearchStop = native.truncated ? "native-limit" : "complete";
+    for (const nativeHit of native.hits) {
+      const hit = readArguments(scope.source.id, nativeHit);
+      used += Buffer.byteLength(JSON.stringify(hit));
+      if (used > RESULT_BYTES) {
+        stop = "byte-limit";
+        break;
+      }
+      hits.push(hit);
+    }
+    return {
+      ...identity,
+      ...native,
+      hits,
+      stop,
+      truncated: stop !== "complete",
+    };
+  }
   const pending = [start];
   let entries = 0,
     filesScanned = 0,
     skipped = 0,
-    used = 0,
-    contentBytes = 0,
-    truncated = false;
+    contentBytes = 0;
+  let stop: SearchStop = "complete";
   const deadline = Date.now() + 3000;
   outer: while (pending.length > 0) {
     signal?.throwIfAborted();
@@ -246,7 +286,7 @@ export async function searchCode(
       contentBytes >= 8 * FILE_BYTES ||
       Date.now() > deadline
     ) {
-      truncated = true;
+      stop = "scan-limit";
       break;
     }
     const next = pending.pop()!;
@@ -260,7 +300,7 @@ export async function searchCode(
       for await (const child of directory) {
         signal?.throwIfAborted();
         if (++entries > 10_000 || Date.now() > deadline) {
-          truncated = true;
+          stop = "scan-limit";
           break outer;
         }
         if (
@@ -279,7 +319,7 @@ export async function searchCode(
       continue;
     }
     if (contentBytes + info.size > 8 * FILE_BYTES) {
-      truncated = true;
+      stop = "scan-limit";
       break;
     }
     filesScanned++;
@@ -292,14 +332,14 @@ export async function searchCode(
     }
     for (const [index, line] of lines.entries()) {
       if (!line.toLowerCase().includes(query)) continue;
-      const hit = {
+      const hit = readArguments(scope.source.id, {
         path: relative(scope.root, checked).replaceAll("\\", "/"),
         line: index + 1,
         text: line.slice(0, 500),
-      };
+      });
       const size = Buffer.byteLength(JSON.stringify(hit));
       if (hits.length >= limit || used + size > RESULT_BYTES) {
-        truncated = true;
+        stop = hits.length >= limit ? "match-limit" : "byte-limit";
         break outer;
       }
       used += size;
@@ -312,6 +352,7 @@ export async function searchCode(
     hits,
     filesScanned,
     skipped,
-    truncated,
+    truncated: stop !== "complete",
+    stop,
   };
 }

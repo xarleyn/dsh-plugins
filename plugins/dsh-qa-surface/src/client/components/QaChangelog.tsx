@@ -1,10 +1,8 @@
 /**
- * The deployed plugin version and a curated end-user changelog. The module is
- * bundled into the self-contained client, so both are frozen at build time;
- * the build and test configs inject QA_VERSION from package.json. Curated
- * entries may include the next planned version before Nx materializes it in
- * CHANGELOG.md; after the release bump that entry becomes current without a
- * source edit. Group the planned notes by implementation date, newest first.
+ * The client bundles the curated changelog. Build and test configs inject
+ * QA_VERSION from package.json. The changelog may describe the next planned
+ * version before Nx materializes it in CHANGELOG.md. The release bump makes
+ * that entry current. Group planned notes by implementation date, newest first.
  */
 declare const __DSH_QA_VERSION__: string;
 export const QA_VERSION = __DSH_QA_VERSION__;
@@ -28,8 +26,53 @@ export const QA_CHANGELOG: readonly QaChangelogEntry[] = [
     version: "0.23.6",
     days: [
       {
+        date: "2026-12-08",
+        sections: [
+          {
+            title: "Корпоративный вход",
+            items: [
+              "При первом входе через корпоративный провайдер подтверждённый email привязывается к существующему QA-аккаунту с тем же адресом. Если такого аккаунта нет, создаётся новый. Аккаунт, уже привязанный к другой корпоративной личности, отклоняется.",
+            ],
+          },
+          {
+            title: "Продление сессии",
+            items: [
+              "Сессию можно продлевать до истечения: через refresh-токен провайдера или тихий повторный вход, если провайдер разрешает его без участия пользователя. Оба механизма, запас времени и предельный срок сессии задаются в конфигурации и по умолчанию выключены.",
+            ],
+          },
+        ],
+      },
+      {
+        date: "2026-12-02",
+        sections: [
+          {
+            title: "Предпросмотр файлов",
+            items: [
+              "Файлы, которые агент записал в рабочую папку, появляются под ответом с кнопками просмотра и скачивания. Найденные файлы открываются из панели источников сразу после поиска.",
+            ],
+          },
+        ],
+      },
+      {
+        date: "2026-12-01",
+        sections: [
+          {
+            title: "Аналитика сессии",
+            items: [
+              "Кольцо рядом с отправкой показывает, сколько контекста занято. По нажатию открываются состав контекста, расход токенов и кэша, время модели и скорость ответа.",
+            ],
+          },
+        ],
+      },
+      {
         date: "2026-11-30",
         sections: [
+          {
+            title: "Планирование техработ",
+            items: [
+              "Администратор задаёт время и причину техработ. Над чатом появляется предупреждение с расписанием, а подробности открываются по кнопке.",
+            ],
+          },
           {
             title: "Рецензии и аудит чата",
             items: [
@@ -48,8 +91,9 @@ export const QA_CHANGELOG: readonly QaChangelogEntry[] = [
             ],
           },
           {
-            title: "История чатов и аудиты",
+            title: "Чаты, аудиты и очередь",
             items: [
+              "Редактор роли сохраняет лимит очереди без перезапуска страницы. Во всех чатах аккаунта действует самый высокий лимит из доступных ролей, если у аккаунта нет своего лимита.",
               "У названий чатов стало больше места, а статусы аудита и проверки ответа легче читать. В поле ввода отображается короткое имя модели.",
               "История чатов реже запрашивает общий каталог, а при возвращении на вкладку список сразу обновляется.",
               "В простое QA проверяет новые формы раз в 15 секунд. Во время ответа формы по-прежнему появляются без долгого ожидания.",

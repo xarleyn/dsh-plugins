@@ -387,6 +387,7 @@ export function ReviewPanel(props: {
                   <label key={issue} data-testid="qa-admin-review-issue">
                     <input
                       type="checkbox"
+                      data-testid={`qa-admin-review-issue-${issue.replace(/[._]/gu, "-")}`}
                       checked={issues.includes(issue)}
                       onChange={() => toggleIssue(issue)}
                     />

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -18,6 +19,9 @@ import {
   slashEntry,
 } from "../../helpers/slash.js";
 import { settle } from "../../helpers/act.js";
+import { legacy, snapshot } from "../../helpers/conversation-fakes.js";
+import { Source } from "../../helpers/session-fakes.js";
+import type { QaSessionAnalyticsSources } from "../../../src/client/session-analytics.js";
 
 /** Mount one composer over a fixed policy, returning its change spy. */
 function mount(overrides: Partial<Parameters<typeof QaComposer>[0]> = {}): {
@@ -180,6 +184,151 @@ describe("QA composer", () => {
     fireEvent.click(screen.getByTestId("qa-composer-modes"));
     fireEvent.click(screen.getByRole("checkbox", { name: "Fast" }));
     expect(changed).toHaveBeenCalledWith(["fast", "deep"]);
+  });
+
+  it("keeps analytics beside the modes and shows live Host figures in three views", () => {
+    const pressure = new Source<unknown>({
+      projectedTokens: 133_000,
+      contextWindow: 262_144,
+    });
+    const faces = new Map<string, Source<unknown>>([
+      ["contextPressure", pressure],
+      [
+        "contextBreakdown",
+        new Source({
+          systemTokens: 8000,
+          toolsTokens: 21000,
+          messageTokens: 96000,
+        }),
+      ],
+      [
+        "tokenUsage",
+        new Source({
+          uncachedInputTokens: 500,
+          cacheReadTokens: 9000,
+          cacheWriteTokens: 500,
+          outputTokens: 116,
+        }),
+      ],
+      [
+        "sessionStats",
+        new Source({
+          turns: 8,
+          steps: 116,
+          llmMs: 1_473_000,
+          toolMs: 284_000,
+          ttftMs: 5800,
+          ttftSteps: 2,
+          decodeMs: 1000,
+          decodeTokens: 116,
+        }),
+      ],
+    ]);
+    const analyticsSources: QaSessionAnalyticsSources = {
+      projections: { faceOf: (key) => faces.get(key)! },
+      conversation: new Source(snapshot()),
+    };
+    mount({
+      analyticsSources,
+      answerModes: ["deep"],
+      onAnswerModesChange: vi.fn(),
+    });
+    const modes = screen.getByRole("button", {
+      name: "Режимы ответа: Deep Thinking",
+    });
+    const trigger = screen.getByRole("button", {
+      name: "Аналитика сессии, занято 51% контекста",
+    });
+    expect(modes.closest(".dsh-qa-modes")?.nextElementSibling).toBe(trigger);
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    const overview = screen.getByRole("dialog", { name: "Аналитика сессии" });
+    const context = within(overview).getByRole("button", { name: /Контекст/u });
+    expect(document.activeElement).toBe(context);
+    fireEvent.click(context);
+    expect(screen.getByText("Системный промпт")).toBeTruthy();
+    act(() =>
+      pressure.set({ projectedTokens: 196_608, contextWindow: 262_144 }),
+    );
+    expect(trigger.textContent).toBe("75%");
+    expect(screen.getByText("Занято 75%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Назад к сводке" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /Контекст/u }),
+    );
+
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    const tokens = within(screen.getByRole("dialog", { name: "Токены" }));
+    expect(tokens.getByText("Входные с записью в кэш")).toBeTruthy();
+    expect(tokens.getByText("90%")).toBeTruthy();
+    expect(tokens.getByText(/10\s116 ток\./u)).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+    fireEvent.click(screen.getByRole("button", { name: /^Сессия/u }));
+    const stats = within(screen.getByRole("dialog", { name: "Сессия" }));
+    expect(stats.getByText("2,9 с")).toBeTruthy();
+    expect(stats.getByText("116 ток/с")).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(modes);
+    fireEvent.click(modes);
+    expect(
+      screen.queryByRole("dialog", { name: "Аналитика сессии" }),
+    ).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Fast" })).toBeTruthy();
+  });
+
+  it("shows only observed data and identifies the loaded-history fallback", () => {
+    const unserved = new Source(undefined);
+    const conversation = new Source(snapshot());
+    mount({
+      analyticsSources: {
+        projections: { faceOf: () => unserved },
+        conversation,
+      },
+    });
+    expect(screen.queryByTestId("qa-composer-analytics")).toBeNull();
+    act(() =>
+      conversation.set(
+        snapshot(
+          legacy({
+            nodes: [
+              {
+                kind: "assistant",
+                seq: 3,
+                time: 4_000,
+                turn: 1,
+                step: 1,
+                blocks: [{ kind: "text", text: "Ответ" }],
+                timing: {
+                  stepStartTime: 1_000,
+                  firstTokenTime: 2_000,
+                  completedTime: 4_000,
+                },
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+    const trigger = screen.getByTestId("qa-composer-analytics");
+    expect(trigger.textContent).toBe("—");
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: /^Сессия/u }));
+    const stats = within(screen.getByRole("dialog", { name: "Сессия" }));
+    expect(stats.getByText("По загруженной истории")).toBeTruthy();
+    expect(stats.getByText("3 с")).toBeTruthy();
+    expect(stats.getByText("1 с")).toBeTruthy();
+    expect(stats.getByText("—")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Назад к сводке" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Токены/u }));
+    expect(
+      within(screen.getByRole("dialog", { name: "Токены" })).getByText(
+        "Нет данных",
+      ),
+    ).toBeTruthy();
   });
 
   it("sends on Enter and preserves Shift+Enter", async () => {

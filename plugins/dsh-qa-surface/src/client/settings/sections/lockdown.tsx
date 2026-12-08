@@ -145,7 +145,9 @@ export function LockdownSection(props: ConfigProps) {
         className="qa-card-advanced"
         data-testid="qa-settings-lockdown-advanced"
       >
-        <summary>Зафиксировано в цепочке политики</summary>
+        <summary data-testid="qa-settings-lockdown-advanced-summary">
+          Зафиксировано в цепочке политики
+        </summary>
         <div className="qa-card-advanced-content">
           <Facts
             testId="qa-settings-lockdown-fixed-facts"

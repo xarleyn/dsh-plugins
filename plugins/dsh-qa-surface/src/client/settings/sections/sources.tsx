@@ -79,7 +79,9 @@ export function SourcesSection(props: ConfigProps) {
         className="qa-card-advanced"
         data-testid="qa-settings-sources-display"
       >
-        <summary>Отображение</summary>
+        <summary data-testid="qa-settings-sources-display-summary">
+          Отображение
+        </summary>
         <div className="qa-card-advanced-content qa-card-grid">
           <Toggle
             checked={sources?.display?.sidebar ?? true}
@@ -152,7 +154,9 @@ export function SourcesSection(props: ConfigProps) {
         className="qa-card-advanced"
         data-testid="qa-settings-sources-web-search"
       >
-        <summary>Поиск в сети</summary>
+        <summary data-testid="qa-settings-sources-web-search-summary">
+          Поиск в сети
+        </summary>
         <div className="qa-card-advanced-content qa-card-grid">
           <Toggle
             checked={
@@ -190,7 +194,9 @@ export function SourcesSection(props: ConfigProps) {
         className="qa-card-advanced"
         data-testid="qa-settings-sources-dedupe"
       >
-        <summary>Склейка дублей</summary>
+        <summary data-testid="qa-settings-sources-dedupe-summary">
+          Склейка дублей
+        </summary>
         <div className="qa-card-advanced-content qa-card-grid">
           <Toggle
             checked={sources?.dedupe?.normalizeUrls ?? true}
@@ -228,7 +234,9 @@ export function SourcesSection(props: ConfigProps) {
         className="qa-card-advanced"
         data-testid="qa-settings-sources-file-preview"
       >
-        <summary>Предпросмотр файлов</summary>
+        <summary data-testid="qa-settings-sources-file-preview-summary">
+          Предпросмотр файлов
+        </summary>
         <div className="qa-card-advanced-content">
           <div className="qa-card-grid">
             <Toggle
@@ -338,7 +346,9 @@ export function SourcesSection(props: ConfigProps) {
         className="qa-card-advanced"
         data-testid="qa-settings-sources-subagents"
       >
-        <summary>Субагенты</summary>
+        <summary data-testid="qa-settings-sources-subagents-summary">
+          Субагенты
+        </summary>
         <div className="qa-card-advanced-content qa-card-grid">
           <Toggle
             checked={sources?.subagents?.inheritSources ?? true}
@@ -395,7 +405,9 @@ export function SourcesSection(props: ConfigProps) {
         className="qa-card-advanced"
         data-testid="qa-settings-sources-legacy"
       >
-        <summary>Совместимость</summary>
+        <summary data-testid="qa-settings-sources-legacy-summary">
+          Совместимость
+        </summary>
         <div className="qa-card-advanced-content">
           <Toggle
             checked={sources?.legacy?.parseAssistantSourcesBlock ?? false}

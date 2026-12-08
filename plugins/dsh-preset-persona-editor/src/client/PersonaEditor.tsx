@@ -189,7 +189,9 @@ function SectionsArea(props: {
       className="preset-persona__details preset-persona__section"
       data-testid="persona-sections"
     >
-      <summary>{strings.sectionsTitle}</summary>
+      <summary data-testid="persona-sections-toggle">
+        {strings.sectionsTitle}
+      </summary>
       <p className="preset-persona__hint">{strings.sectionsHint}</p>
       <p className="preset-persona__hint">{strings.sectionsKeeps}</p>
       {document.sectionsError === "" ? null : (

@@ -58,6 +58,7 @@ export function QaSpreadsheetPreview({
         <label>
           Лист{" "}
           <select
+            data-testid="qa-spreadsheet-sheet-select"
             aria-label="Лист книги"
             value={page.sheet.name}
             disabled={busy}
@@ -84,6 +85,7 @@ export function QaSpreadsheetPreview({
       <div className="dsh-qa-sheet__controls" aria-label="Навигация по таблице">
         <button
           type="button"
+          data-testid="qa-spreadsheet-rows-previous"
           disabled={busy || page.startRow <= 1}
           onClick={() =>
             move(Math.max(1, page.startRow - 40), page.startColumn)
@@ -93,6 +95,7 @@ export function QaSpreadsheetPreview({
         </button>
         <button
           type="button"
+          data-testid="qa-spreadsheet-rows-next"
           disabled={busy || page.nextRow === null}
           onClick={() => move(page.nextRow ?? 1, page.startColumn)}
         >
@@ -100,6 +103,7 @@ export function QaSpreadsheetPreview({
         </button>
         <button
           type="button"
+          data-testid="qa-spreadsheet-columns-previous"
           disabled={busy || page.startColumn <= 1}
           onClick={() =>
             move(page.startRow, Math.max(1, page.startColumn - 12))
@@ -109,6 +113,7 @@ export function QaSpreadsheetPreview({
         </button>
         <button
           type="button"
+          data-testid="qa-spreadsheet-columns-next"
           disabled={busy || page.nextColumn === null}
           onClick={() => move(page.startRow, page.nextColumn ?? 1)}
         >

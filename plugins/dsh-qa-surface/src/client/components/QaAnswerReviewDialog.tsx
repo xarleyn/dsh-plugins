@@ -96,8 +96,13 @@ export function QaAnswerReviewDialog({
           <p>Для этой проверки сохранился только вердикт.</p>
         )}
         {documents && documents.length > 0 && (
-          <details className="dsh-qa-review-details__documents">
-            <summary>Проверенные файлы ({documents.length})</summary>
+          <details
+            className="dsh-qa-review-details__documents"
+            data-testid="qa-answer-review-documents"
+          >
+            <summary data-testid="qa-answer-review-documents-toggle">
+              Проверенные файлы ({documents.length})
+            </summary>
             <ul>
               {documents.map(({ name, sha256, sourceSha256 }) => (
                 <li key={`${name}:${sha256}`}>

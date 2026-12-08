@@ -13,6 +13,7 @@ export function QaCodeSourcePicker(props: {
       <label>
         <span>Версия кода</span>
         <select
+          data-testid="qa-code-source-select"
           aria-label="Версия кода"
           value={props.value.selectedSource ?? ""}
           disabled={props.disabled || props.pending || !props.value.writable}

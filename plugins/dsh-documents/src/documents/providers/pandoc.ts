@@ -41,6 +41,11 @@ export interface PandocProviderOptions {
 const VERSION_TIMEOUT_MS = 10_000;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 
+function resourcePath(assetsDir: string): string {
+  // The bundle source uses assets/<name>. Older callers also use bare names.
+  return [assetsDir, path.dirname(assetsDir)].join(path.delimiter);
+}
+
 function spawnPandoc(
   options: PandocProviderOptions,
   argv: readonly string[],
@@ -115,7 +120,7 @@ export class PandocDocxRenderer implements DocxRenderer {
         : [`--reference-doc=${input.referenceDocPath}`]),
       ...(input.assetsDir === undefined
         ? []
-        : [`--resource-path=${input.assetsDir}`]),
+        : [`--resource-path=${resourcePath(input.assetsDir)}`]),
       ...(input.toc === true ? ["--toc", "--toc-depth=3"] : []),
       ...metadataArgs,
     ];
@@ -189,7 +194,7 @@ export class PandocTypstPdfRenderer implements PdfRenderer {
         : [`--template=${path.join(input.typstTemplateDir, "main.typ")}`]),
       ...(input.assetsDir === undefined
         ? []
-        : [`--resource-path=${input.assetsDir}`]),
+        : [`--resource-path=${resourcePath(input.assetsDir)}`]),
       ...(input.pageSize === undefined
         ? []
         : [`-V=papersize=${input.pageSize}`]),

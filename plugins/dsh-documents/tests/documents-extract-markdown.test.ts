@@ -5,7 +5,7 @@
 
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { resolveDocumentsConfig } from "../src/documents/config.js";
 import { DocumentError } from "../src/documents/errors.js";
@@ -194,6 +194,66 @@ describe("document_to_markdown", () => {
     expect(result.warnings.map((warning) => warning.code)).toContain(
       "BACKEND_FALLBACK_USED",
     );
+  });
+
+  test("recovers a DOCX parser failure in both Markdown tools", async () => {
+    const file = await writeInput("reference.docx", docxBytes());
+    const config = resolveDocumentsConfig({
+      markitdown: { enabled: true },
+      extraction: { allowFallback: true },
+      cache: { enabled: false },
+    });
+    const { fetchImpl } = fakeDocling({
+      payload: {
+        status: "failure",
+        errors: [
+          {
+            category: "backend_failure",
+            error_message: "MsWordDocumentBackend could not load document",
+          },
+        ],
+      },
+    });
+    const providers = createProviders(config, { fetchImpl });
+    const fallback = vi
+      .spyOn(providers.markitdown!, "extract")
+      .mockResolvedValue({
+        markdown: "# Extracted reference",
+        assets: [],
+        backend: { provider: "markitdown" },
+        warnings: [],
+      });
+    const runtime = new DocumentRuntime({ config, providers });
+    const extracted = await runtime.toMarkdown(
+      { file, extractImages: false },
+      scope(),
+    );
+    expect(extracted.markdown).toContain("Extracted reference");
+    const converted = await runtime.convert(
+      { file, targetFormat: "md" },
+      scope(),
+    );
+    expect(converted.files[0]?.format).toBe("md");
+    for (const result of [extracted, converted]) {
+      expect(result.warnings).toContainEqual(
+        expect.objectContaining({ code: "BACKEND_FALLBACK_USED" }),
+      );
+    }
+
+    await expect(
+      runtime.toMarkdown({ file, ocr: "force" }, scope()),
+    ).rejects.toMatchObject({
+      code: "EXTRACTION_FAILED",
+      backend: "docling",
+    });
+    const pdf = await writeInput("report.pdf", pdfBytes());
+    await expect(
+      runtime.toMarkdown({ file: pdf }, scope()),
+    ).rejects.toMatchObject({
+      code: "EXTRACTION_FAILED",
+      backend: "docling",
+    });
+    expect(fallback).toHaveBeenCalledTimes(2);
   });
 
   test("does not fall back when the deployment forbids it", async () => {

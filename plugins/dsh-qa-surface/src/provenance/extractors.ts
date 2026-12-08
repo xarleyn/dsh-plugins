@@ -437,14 +437,24 @@ export const fileSearchExtractor: SourceExtractor = {
   id: "dsh-file-search",
   matches(context) {
     const meta = presentationRecord(context.presentation);
-    return meta?.shape === "matches" && Array.isArray(meta.files);
+    return (
+      (meta?.shape === "matches" && Array.isArray(meta.files)) ||
+      (context.toolName === "glob" &&
+        meta?.shape === "paths" &&
+        Array.isArray(meta.paths))
+    );
   },
   extract(context) {
     const meta = presentationRecord(context.presentation);
-    if (!Array.isArray(meta?.files)) return [];
-    return meta.files.flatMap((candidate): QaSourceReference[] => {
+    const pathsOnly = meta?.shape === "paths";
+    const files =
+      pathsOnly && Array.isArray(meta.paths)
+        ? meta.paths.map((path: unknown) => ({ path }))
+        : meta?.files;
+    if (!Array.isArray(files)) return [];
+    return files.flatMap((candidate): QaSourceReference[] => {
       const file = record(candidate);
-      if (typeof file?.path !== "string") return [];
+      if (typeof file?.path !== "string" || file.path.trim() === "") return [];
       const path = canonicalizeWorkspacePath(file.path, context.workspaceRoot);
       const matches = Array.isArray(file.matches)
         ? file.matches
@@ -468,14 +478,16 @@ export const fileSearchExtractor: SourceExtractor = {
           title: basename(path),
           path,
           ...(sourceSnippet === undefined ? {} : { snippet: sourceSnippet }),
-          locations: numbers.map((lineStart) => ({
-            path,
-            lineStart,
-            lineEnd: lineStart,
-          })),
+          locations: pathsOnly
+            ? [{ path }]
+            : numbers.map((lineStart) => ({
+                path,
+                lineStart,
+                lineEnd: lineStart,
+              })),
           evidence: "discovered",
           origins: [context.origin],
-          score: 30,
+          score: pathsOnly ? 10 : 30,
           metadata: { searchMatch: true },
         },
       ];

@@ -20,7 +20,7 @@ import {
   PandocDocxRenderer,
   PandocTypstPdfRenderer,
 } from "../src/documents/providers/pandoc.js";
-import { docxBytes } from "./helpers/document-fixtures.js";
+import { docxBytes, pngDataUri } from "./helpers/document-fixtures.js";
 
 import {
   argvLog,
@@ -31,6 +31,31 @@ import {
 } from "./documents-providers.helpers.js";
 
 describe("text-only extraction", () => {
+  test("keeps the text and caption while removing inline image payloads", async () => {
+    const markdown = `![Cover](${pngDataUri()})\n\n# Report\n\nBody text.\n\n![Diagram](data:image/png;base64...)`;
+    const extractor = new MarkItDownExtractor({
+      executable: process.execPath,
+      programPrefixArgs: [
+        "-e",
+        `process.stdout.write(${JSON.stringify(markdown)})`,
+      ],
+      versionProbe: async () => "test",
+      timeoutMs: 2000,
+      maxStdoutBytes: 4096,
+    });
+    const result = await extractor.extract({
+      inputPath: docxSrc,
+      workDir: dir,
+      assetsDir: dir,
+      ocr: "off",
+      extractImages: false,
+      extractTables: true,
+      preservePageMarkers: false,
+    });
+    expect(result.markdown).toBe("Cover\n\n# Report\n\nBody text.\n\nDiagram");
+    expect(result.assets).toEqual([]);
+  });
+
   test("refuses forced OCR before invoking the text extractor", async () => {
     const extractor = new MarkItDownExtractor({
       executable: "must-not-be-invoked",
@@ -81,7 +106,7 @@ describe("pandoc provider", () => {
     expect(argv).toContain("--to=docx");
     expect(argv).toContain(`--output=${outputPath}`);
     expect(argv).toContain(`--reference-doc=${reference}`);
-    expect(argv).toContain(`--resource-path=${assets}`);
+    expect(argv).toContain(`--resource-path=${assets}${path.delimiter}${dir}`);
     expect(argv).toContain("--toc");
     // The metadata reaches the backend as a UTF-8 file, never as an argument
     // whose decoding the backend's own locale decides (§13).

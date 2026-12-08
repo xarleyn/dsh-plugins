@@ -175,10 +175,31 @@ export const answerReviewConversationDefinition: ConversationNodeDefinition<QaAn
           };
     },
     start: (_context, match) => requireReview(match.event),
-    update: (_context, match) => requireReview(match.event),
+    update: ({ state }, match) => {
+      const next = requireReview(match.event);
+      if (next.candidateSeq !== state.candidateSeq)
+        return next.candidateSeq > state.candidateSeq ? next : state;
+      if (next.round < state.round) return state;
+      if (state.status === "pass" && isReviewInProgress(next.status))
+        return state;
+      return next;
+    },
     buildViewNode(context) {
-      if (context.state === undefined) return null;
-      const anchor = context.matches.at(-1);
+      const state = context.state;
+      if (state === undefined) return null;
+      let anchor: (typeof context.matches)[number] | undefined;
+      for (let index = context.matches.length - 1; index >= 0; index--) {
+        const match = context.matches[index]!;
+        const receipt = readAnswerReview(match.event);
+        if (
+          receipt?.candidateSeq === state.candidateSeq &&
+          receipt.round === state.round &&
+          receipt.status === state.status
+        ) {
+          anchor = match;
+          break;
+        }
+      }
       return {
         key: context.key,
         id: context.id,
@@ -187,7 +208,7 @@ export const answerReviewConversationDefinition: ConversationNodeDefinition<QaAn
         anchorSeq: anchor?.event.seq ?? 0,
         location: anchor?.location ?? { kind: "unresolved" },
         visibility: "visible",
-        data: context.state,
+        data: state,
       };
     },
   };

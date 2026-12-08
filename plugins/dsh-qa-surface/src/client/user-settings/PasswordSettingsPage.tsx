@@ -92,6 +92,7 @@ export function QaPasswordSettingsPage(props: QaPasswordSettingsPageProps) {
         <input
           type="password"
           name="current-password"
+          data-testid="qa-settings-password-current-input"
           autoComplete="current-password"
           required
           disabled={busy}
@@ -103,6 +104,7 @@ export function QaPasswordSettingsPage(props: QaPasswordSettingsPageProps) {
         <input
           type="password"
           name="new-password"
+          data-testid="qa-settings-password-new-input"
           autoComplete="new-password"
           required
           minLength={MIN_PASSWORD_LENGTH}
@@ -118,6 +120,7 @@ export function QaPasswordSettingsPage(props: QaPasswordSettingsPageProps) {
         <input
           type="password"
           name="repeat-password"
+          data-testid="qa-settings-password-repeat-input"
           autoComplete="new-password"
           required
           minLength={MIN_PASSWORD_LENGTH}

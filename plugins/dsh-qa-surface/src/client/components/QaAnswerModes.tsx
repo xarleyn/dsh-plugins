@@ -306,6 +306,7 @@ export function QaAnswerModes(props: {
                     </span>
                     <input
                       type="checkbox"
+                      data-testid={`qa-composer-mode-${mode}`}
                       aria-label={QA_ANSWER_MODE_NAMES[mode]}
                       aria-describedby={`${id}-${mode}-tip`}
                       checked={props.modes.includes(mode)}

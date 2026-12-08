@@ -97,8 +97,9 @@ function domainFace(
   };
 }
 
-function agentWithCandidate(sessionId: string, text: string): GateAgent {
+function agentWithCandidate(sessionId: string, text: string) {
   const steers: { source: unknown; text: string }[] = [];
+  const receipts: unknown[] = [];
   const events = [
     {
       type: "user/message",
@@ -122,6 +123,9 @@ function agentWithCandidate(sessionId: string, text: string): GateAgent {
       surface: { nodes: [0, 1] },
       eventAt: (seq: number) => events[seq],
       snapshotEvents: () => events,
+      append: (_type: string, data: { source: { receipt: unknown } }) => {
+        receipts.push(data.source.receipt);
+      },
     } as unknown as GateAgent["session"],
     steer: (message) => {
       steers.push({
@@ -130,7 +134,7 @@ function agentWithCandidate(sessionId: string, text: string): GateAgent {
       });
     },
   };
-  return Object.assign(agent, { steers });
+  return Object.assign(agent, { steers, receipts });
 }
 
 async function runWiredGate(options: {
@@ -379,22 +383,21 @@ describe("plugin wiring", () => {
     const agent = agentWithCandidate(
       "session-9",
       "The runtime uses file locks around journal writes.",
-    ) as GateAgent & { readonly steers: readonly { readonly text: string }[] };
+    );
     await dispatch(events, "agent/turn-stopping", {
       agent,
       turn: 1,
       signal: new AbortController().signal,
     });
-    expect(agent.steers.map((steer) => steer.text).join(" ")).toContain(
-      "domain-experts-unavailable",
-    );
+    expect(agent.steers[0]?.text).toContain("domain-experts-unavailable");
+    expect(agent.receipts.at(-1)).toMatchObject({ status: "failure" });
   });
 
   it("degrades to the failure policy when the backend service is absent", async () => {
-    const { steers } = await runWiredGate({});
+    const { agent, steers } = await runWiredGate({});
     expect(steers).toHaveLength(1);
-    expect(steers[0]!.text).toContain("domain-experts-unavailable");
-    expect(steers[0]!.text).toContain("did not complete");
+    expect(steers[0]?.text).toContain("name the exact claim");
+    expect(agent.receipts.at(-1)).toMatchObject({ status: "failure" });
   });
 
   it("reviews after a named native expert settles, including a fast activation whose tool result arrives late", async () => {

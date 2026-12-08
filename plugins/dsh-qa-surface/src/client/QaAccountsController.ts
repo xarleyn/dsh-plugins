@@ -30,6 +30,21 @@ const ACCOUNTS_REASON_MARKER = /\(reason: ([a-z-]+)\)/u;
 export const QA_RESET_FILED_NOTICE =
   "Заявка отправлена оператору. Если такой аккаунт есть, пароль сбросят — затем войдите с новым паролем.";
 
+/** Token expiry in epoch ms, or null when the token is not a readable JWT. */
+function tokenExpiresAt(token: string): number | null {
+  try {
+    const encoded = token.split(".")[1];
+    if (encoded === undefined) return null;
+    const decoded = encoded.replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(decoded)) as { exp?: unknown };
+    return typeof payload.exp === "number" && Number.isFinite(payload.exp)
+      ? payload.exp * 1000
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export type QaAccountsSnapshot =
   | { readonly stage: "checking" }
   | {
@@ -175,6 +190,8 @@ export class QaAccountsController {
   private snapshot: QaAccountsSnapshot = { stage: "checking" };
   private tokenValue: string | null = null;
   private disposed = false;
+  private renewalTimer: ReturnType<typeof setTimeout> | undefined;
+  private renewalAttempts = 0;
 
   constructor(private readonly options: QaAccountsControllerOptions) {}
 
@@ -187,6 +204,7 @@ export class QaAccountsController {
 
   dispose(): void {
     this.disposed = true;
+    this.clearRenewal();
     this.listeners.clear();
   }
 
@@ -213,41 +231,55 @@ export class QaAccountsController {
   /** Boot probe: restore the stored token and ask the Host who it is. */
   async start(): Promise<void> {
     if (this.disposed || this.snapshot.stage !== "checking") return;
-    if (this.options.config().accounts.oidc.enabled) {
-      const handoff = this.options.oidcBrowser?.takeHandoff();
-      if (handoff) {
-        this.publish({
-          stage: "gate",
-          mode: "login",
-          busy: false,
-          error: null,
-        });
-        await this.authenticate("login", () => {
-          const complete = this.options.remote.accountsOidcComplete;
-          if (!complete) throw new Error("Corporate sign-in unavailable");
-          return complete.call(
-            this.options.remote,
-            handoff.handoff,
-            handoff.completionKey,
-          );
-        });
-        return;
-      }
+    // The callback page may start before the resolved configuration arrives;
+    // the fragment itself is proof that a sign-in is waiting, so take it
+    // regardless of the config gate. The server validates the handoff.
+    const handoff = this.options.oidcBrowser?.takeHandoff();
+    if (handoff) {
+      this.publish({
+        stage: "gate",
+        mode: "login",
+        busy: false,
+        error: null,
+      });
+      await this.authenticate("login", () => {
+        const complete = this.options.remote.accountsOidcComplete;
+        if (!complete) throw new Error("Corporate sign-in unavailable");
+        return complete.call(
+          this.options.remote,
+          handoff.handoff,
+          handoff.completionKey,
+        );
+      });
+      return;
+    }
+    const silentError = this.options.oidcBrowser?.takeError();
+    if (silentError) {
+      this.publish({
+        stage: "gate",
+        mode: "login",
+        busy: false,
+        error: "Сессия истекла. Войдите заново.",
+      });
+      return;
     }
     this.tokenValue = this.readStoredToken();
     if (this.tokenValue === null) {
       this.publish({ stage: "gate", mode: "login", busy: false, error: null });
       return;
     }
+    const stored = this.tokenValue;
     try {
-      const result = await this.options.remote.accountsWhoami(this.tokenValue);
+      const result = await this.options.remote.accountsWhoami(stored);
       if (this.disposed) return;
       if (result.ok && result.value.authenticated) {
-        await this.enterSession(this.tokenValue, result.value.user);
+        await this.enterSession(stored, result.value.user);
         return;
       }
       if (result.ok) {
-        // A definite "not authenticated": the token is stale or rotated.
+        // The token expired or was rotated. Renewal gets one chance before the
+        // gate; a refresh keeps the page, silent re-auth navigates away.
+        if (await this.tryRenew(stored)) return;
         this.tokenValue = null;
         this.clearStoredToken();
       }
@@ -384,6 +416,7 @@ export class QaAccountsController {
       }
       this.tokenValue = result.value.token;
       this.saveStoredToken(result.value.token);
+      this.scheduleRenewal(result.value.token);
       this.publish({ ...this.snapshot, user: result.value.user });
       return null;
     } catch (error) {
@@ -395,6 +428,8 @@ export class QaAccountsController {
   /** Drop the token and return to the gate (logout or expired identity). */
   signOut(): void {
     const generation = ++this.logoutGeneration;
+    this.clearRenewal();
+    this.renewalAttempts = 0;
     const token = this.tokenValue;
     if (token && this.options.config().accounts.oidc.enabled) {
       void this.options.remote
@@ -700,6 +735,120 @@ export class QaAccountsController {
     }
   }
 
+  private clearRenewal(): void {
+    if (this.renewalTimer !== undefined) {
+      clearTimeout(this.renewalTimer);
+      this.renewalTimer = undefined;
+    }
+  }
+
+  /** Schedule the next renewal just before the stored QA token expires. */
+  private scheduleRenewal(token: string): void {
+    this.clearRenewal();
+    if (this.disposed) return;
+    const renewal = this.options.config().accounts.oidc.renewal;
+    if (!renewal.enabled) return;
+    const expiresAt = tokenExpiresAt(token);
+    if (expiresAt === null) return;
+    const delay = Math.max(
+      0,
+      expiresAt - Date.now() - renewal.leewaySeconds * 1000,
+    );
+    this.renewalTimer = setTimeout(
+      () => {
+        this.renewalTimer = undefined;
+        void this.renew(token);
+      },
+      Math.min(delay, 2_147_483_647),
+    );
+  }
+
+  /** One renewal attempt used when a stored token is already stale. */
+  private async tryRenew(token: string): Promise<boolean> {
+    if (this.disposed) return false;
+    const renewal = this.options.config().accounts.oidc.renewal;
+    if (!renewal.enabled) return false;
+    if (renewal.refresh && this.options.remote.accountsOidcRefresh) {
+      try {
+        const result = await this.options.remote.accountsOidcRefresh(token);
+        if (this.disposed) return true;
+        if (result.ok) {
+          this.tokenValue = result.value.token;
+          this.saveStoredToken(result.value.token);
+          await this.enterSession(result.value.token, result.value.user);
+          return true;
+        }
+      } catch (error) {
+        console.warn("dsh-qa-surface: token refresh failed", error);
+      }
+    }
+    if (
+      renewal.silent &&
+      this.options.oidcBrowser &&
+      this.options.remote.accountsOidcSilentStart
+    ) {
+      try {
+        const result = await this.options.remote.accountsOidcSilentStart(token);
+        if (this.disposed) return true;
+        if (result.ok) {
+          this.options.oidcBrowser.begin(result.value);
+          return true;
+        }
+      } catch (error) {
+        console.warn("dsh-qa-surface: silent re-auth failed", error);
+      }
+    }
+    return false;
+  }
+
+  /** Timer path: refresh, then silent re-auth with a bounded retry budget. */
+  private async renew(token: string): Promise<void> {
+    if (
+      this.disposed ||
+      this.tokenValue !== token ||
+      this.snapshot.stage !== "authed"
+    )
+      return;
+    const renewal = this.options.config().accounts.oidc.renewal;
+    if (!renewal.enabled) return;
+    if (renewal.refresh && this.options.remote.accountsOidcRefresh) {
+      try {
+        const result = await this.options.remote.accountsOidcRefresh(token);
+        if (this.disposed || this.tokenValue !== token) return;
+        if (result.ok) {
+          this.tokenValue = result.value.token;
+          this.saveStoredToken(result.value.token);
+          await this.enterSession(result.value.token, result.value.user);
+          return;
+        }
+      } catch (error) {
+        console.warn("dsh-qa-surface: token refresh failed", error);
+      }
+    }
+    if (
+      renewal.silent &&
+      this.options.oidcBrowser &&
+      this.options.remote.accountsOidcSilentStart
+    ) {
+      this.renewalAttempts += 1;
+      if (this.renewalAttempts > renewal.silentMaxAttempts) return;
+      try {
+        const result = await this.options.remote.accountsOidcSilentStart(token);
+        if (this.disposed || this.tokenValue !== token) return;
+        if (result.ok) {
+          this.options.oidcBrowser.begin(result.value);
+          return;
+        }
+      } catch (error) {
+        console.warn("dsh-qa-surface: silent re-auth failed", error);
+      }
+      this.renewalTimer = setTimeout(() => {
+        this.renewalTimer = undefined;
+        void this.renew(token);
+      }, renewal.silentRetrySeconds * 1000);
+    }
+  }
+
   private async authenticate(
     mode: "login" | "register",
     call: () => Promise<
@@ -811,6 +960,8 @@ export class QaAccountsController {
       ownedRevision: 1,
       ...(integrationFolders === undefined ? {} : { integrationFolders }),
     });
+    this.renewalAttempts = 0;
+    this.scheduleRenewal(token);
   }
 
   /** Refresh the owned list after index changes; cheap enough to re-pull. */

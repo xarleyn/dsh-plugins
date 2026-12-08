@@ -618,6 +618,7 @@ export function createProviderCard<Extra>(spec: ProviderCardSpec<Extra>) {
                       <label>
                         <input
                           type="checkbox"
+                          data-testid="qa-integrations-provider-capability-toggle"
                           checked={mode === "allow"}
                           disabled={
                             busy ||
@@ -797,6 +798,7 @@ function BoundaryEditor({
               >
                 <input
                   type="checkbox"
+                  data-testid="qa-integrations-provider-boundary-entry-toggle"
                   checked={chosen.has(ref)}
                   disabled={busy}
                   onChange={(event) => {

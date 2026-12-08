@@ -204,7 +204,7 @@ export async function extractToMarkdown(
     if (fellBackFrom !== undefined) {
       warnings.push({
         code: "BACKEND_FALLBACK_USED",
-        message: `${fellBackFrom} was unreachable; the operation continued with ${extracted.backend.provider}`,
+        message: `${fellBackFrom} could not extract the document; the operation continued with ${extracted.backend.provider}`,
         details: { from: fellBackFrom, to: extracted.backend.provider },
       });
     }

@@ -712,10 +712,12 @@ export const QaSidebar = memo(
             <>
               <QaSettingsButton
                 label="Отмена"
+                testId="qa-surface-sidebar-delete-cancel"
                 onClick={closeDeleteConfirmation}
               />
               <QaSettingsButton
                 tone="danger"
+                testId="qa-surface-sidebar-delete-confirm"
                 label={
                   props.deleteFromHost ? "Удалить чат" : "Удалить из истории"
                 }

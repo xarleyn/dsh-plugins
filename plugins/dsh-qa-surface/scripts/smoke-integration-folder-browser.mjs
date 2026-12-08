@@ -5,6 +5,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { freePort, rpc, stopProcess, waitFor } from "./smoke-helpers.mjs";
 import { runReasoningEffortPass } from "./smoke-reasoning-effort.mjs";
+import { runRoleQueueSlotsPass } from "./smoke-role-queue-slots-browser.mjs";
+import { runMaintenancePass } from "./smoke-maintenance-browser.mjs";
 import {
   runReviewDockPass,
   startReviewProvider,
@@ -33,6 +35,8 @@ export async function runIntegrationFolderBrowserPass(options) {
     chatLayoutOnly = false,
     sourceWorkspace,
     reviewDockOnly = false,
+    roleQueueSlotsOnly = false,
+    maintenanceOnly = false,
   } = options;
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -146,6 +150,7 @@ ${
 `
     : `    session:
 ${sourceWorkspace ? "      workspaceId: " + JSON.stringify(sourceWorkspace) : ""}
+${roleQueueSlotsOnly ? "      maxActiveRequests: 2" : ""}
       provider: qa-layout
       model: layout-demo
 ${
@@ -212,6 +217,14 @@ ${
       },
       cookie,
     );
+    if (roleQueueSlotsOnly) {
+      await runRoleQueueSlotsPass({ origin, cookie, launch, session });
+      return;
+    }
+    if (maintenanceOnly) {
+      await runMaintenancePass({ origin, cookie, launch, session });
+      return;
+    }
     if (sourceWorkspace) await grantLayoutSearchSource(origin, cookie, session);
     const createChat = () =>
       rpc(

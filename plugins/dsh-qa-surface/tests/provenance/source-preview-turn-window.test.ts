@@ -24,8 +24,14 @@ import {
 } from "../../src/provenance/file-preview.js";
 import { QaProvenanceHost } from "../../src/provenance/host-store.js";
 import { resolveConfig } from "../../src/resolve-config.js";
+import { QaSurface } from "../../src/index.js";
 import { legacy, snapshot } from "../helpers/conversation-fakes.js";
-import { fakeSession, harness, readEvents } from "./provenance-host.helpers.js";
+import {
+  event,
+  fakeSession,
+  harness,
+  readEvents,
+} from "./provenance-host.helpers.js";
 
 const temporary: string[] = [];
 
@@ -109,6 +115,78 @@ async function refusalOf(
 }
 
 describe("a source clicked in the turn that just ended", () => {
+  it.each(["grep", "glob"] as const)(
+    "opens a file found by %s after restoring its journal",
+    async (name) => {
+      const cwd = await scratch("qa-search-preview-");
+      await writeFile(join(cwd, "guide.md"), "# Guide", "utf8");
+      await writeFile(join(cwd, "unlisted.md"), "# Other", "utf8");
+      const meta =
+        name === "grep"
+          ? {
+              shape: "matches",
+              files: [
+                {
+                  path: "guide.md",
+                  matches: [{ lineNumber: 1, line: "# Guide" }],
+                },
+              ],
+            }
+          : { shape: "paths", paths: ["guide.md"] };
+      const session = fakeSession(
+        "chat-1",
+        [
+          event("turn/start", { turn: 1 }, 0),
+          event(
+            "tool/call",
+            { turn: 1, step: 1, callId: "call-1", name, arguments: "{}" },
+            1,
+          ),
+          event(
+            "tool/result",
+            {
+              message: {
+                source: { kind: "tool", callId: "call-1" },
+                content: [{ type: "text", text: "Found guide.md" }],
+              },
+              meta,
+            },
+            2,
+          ),
+          event("turn/end", { turn: 1 }, 3),
+        ],
+        undefined,
+        cwd,
+      );
+      const { ctx } = harness([session.session]);
+      const config = resolveConfig();
+      const provenance = new QaProvenanceHost(ctx, () => config);
+      const surface = Object.create(QaSurface.prototype) as QaSurface;
+      Object.assign(surface, {
+        ctx,
+        provenance,
+        getConfig: () => config,
+        logger: { debug: () => undefined },
+        admission: {
+          secureSession: async () => undefined,
+          attachmentRoot: () => undefined,
+        },
+      });
+      expect(provenance.bundles("chat-1")[0]).toMatchObject({
+        sources: [],
+        discovered: [{ path: "guide.md", evidence: "discovered" }],
+      });
+      await expect(
+        surface.readSourceFile("", "chat-1", join(cwd, "guide.md")),
+      ).resolves.toMatchObject({ content: "# Guide", markdown: true });
+      await expect(
+        surface.readSourceFile("", "chat-1", "unlisted.md"),
+      ).rejects.toThrow("(reason: not-evidence)");
+      expect(provenance.sourceAllowed("chat-1", "guide.md")).toBe(false);
+      provenance.dispose();
+    },
+  );
+
   it("opens when the chat works below the deployment's configured pin", async () => {
     const workspace = await scratch("qa-source-window-");
     const chatCwd = join(workspace, ".qa-users", "account-1");

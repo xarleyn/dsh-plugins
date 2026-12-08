@@ -19,6 +19,7 @@ import {
   type QaAnswerMode,
 } from "../shared/answer-modes.js";
 import { qaPromptRequestId } from "./request-id.js";
+import { isQueueAdmissionFailure } from "../shared/request-queue-failure.js";
 import { qaStorageNamespace } from "../shared/session-key.js";
 import { accountsReasonOf } from "./QaAccountsController.js";
 import type { QaSharingApi } from "./chat-sharing-api.js";
@@ -69,6 +70,7 @@ import {
 } from "./prompt-content.js";
 import { attestQaPolicy } from "./session-admission.js";
 import { QaHostSourceBridge } from "./session-sources.js";
+import type { QaSessionAnalyticsSources } from "./session-analytics.js";
 import { QaHostApprovalBridge } from "./approvals.js";
 import { QaHostQuestionBridge } from "./questions.js";
 import { unwrapForm, type QaFormApi } from "./forms.js";
@@ -250,6 +252,8 @@ function nextChatKey(): number {
 
 interface PendingSubmission {
   readonly message: QaPendingUserMessage;
+  readonly retryInput: Parameters<QaSessionController["send"]>;
+  requestId?: string;
   /** Number of durable user rows present before this send started. */
   baselineUserCount: number;
   /**
@@ -335,6 +339,7 @@ export class QaSessionController {
   private unsubscribeSession: (() => void) | undefined;
   private unsubscribeInbox: (() => void) | undefined;
   private unsubscribeChat: (() => void) | undefined;
+  private analyticsSources: QaSessionAnalyticsSources | undefined;
   private readonly unsubscribeConnection: () => void;
   private ensuring: Promise<void> | undefined;
   private materializing: Promise<boolean> | undefined;
@@ -347,6 +352,7 @@ export class QaSessionController {
   } | null = null;
   private admissionPending = false;
   private pendingSubmission: PendingSubmission | undefined;
+  private queueRetry: PendingSubmission["retryInput"] | undefined;
   private pendingSequence = 0;
   /** Changes on navigation or an explicit draft reset, including a role change. */
   private submissionRevision = 0;
@@ -507,6 +513,14 @@ export class QaSessionController {
   }
 
   getSnapshot = (): QaSessionState => this.state;
+
+  sessionAnalyticsSources(
+    sessionId: string | null,
+  ): QaSessionAnalyticsSources | undefined {
+    return this.session?.sessionId === sessionId
+      ? this.analyticsSources
+      : undefined;
+  }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -814,6 +828,7 @@ export class QaSessionController {
     }
     this.operationError = null;
     this.requestQueueNotice = null;
+    this.queueRetry = undefined;
     // A running turn has nowhere for a new question to land but its queue, and
     // the queue is the Host's state, not the transcript's: echoing it into the
     // transcript would show the same message twice — once waiting, once sent.
@@ -822,7 +837,13 @@ export class QaSessionController {
     const submission =
       prompt === QA_REGENERATE_MARKER || queueing
         ? undefined
-        : this.beginSubmission(prompt, attachments);
+        : this.beginSubmission(prompt, attachments, [
+            text,
+            [...attachments],
+            pick,
+            modes,
+            source,
+          ]);
     let accepted = false;
     let target: SessionFace | undefined;
     let echo: SubmissionHandle | undefined;
@@ -871,6 +892,8 @@ export class QaSessionController {
           })
         : undefined;
       const requestId = echo?.requestId ?? qaPromptRequestId();
+      if (submission !== undefined && this.answerModesApi !== undefined)
+        submission.requestId = String(requestId);
       if (this.answerModesApi !== undefined) {
         const prepared = await this.answerModesApi.prepare(
           this.accounts?.token() ?? "",
@@ -1240,8 +1263,10 @@ export class QaSessionController {
   private beginSubmission(
     text: string,
     attachments: readonly QaAttachmentDraft[],
+    retryInput: PendingSubmission["retryInput"],
   ): PendingSubmission {
     const submission: PendingSubmission = {
+      retryInput,
       message: {
         id: `pending:${++this.pendingSequence}`,
         role: "user",
@@ -1295,6 +1320,24 @@ export class QaSessionController {
     modes: readonly QaAnswerMode[] | boolean = QA_DEFAULT_ANSWER_MODES,
   ): Promise<boolean> {
     return this.send(QA_REGENERATE_MARKER, [], null, modes);
+  }
+
+  async retryQueueAdmission(): Promise<boolean> {
+    const retry = this.queueRetry;
+    if (!retry || !this.state.canRetryQueueAdmission) return false;
+    this.queueRetry = undefined;
+    const revision = this.submissionRevision;
+    this.publish();
+    const sent = await this.send(...retry);
+    if (
+      !sent &&
+      this.ownsSubmission(revision) &&
+      this.queueRetry === undefined
+    ) {
+      this.queueRetry = retry;
+      this.publish();
+    }
+    return sent;
   }
 
   async stop(expected?: { chatKey: number; turn?: number }): Promise<void> {
@@ -2059,6 +2102,7 @@ export class QaSessionController {
   private retireSubmissions(): void {
     this.submissionRevision++;
     this.pendingSubmission = undefined;
+    this.queueRetry = undefined;
     this.admissionPending = false;
   }
 
@@ -2189,6 +2233,10 @@ export class QaSessionController {
     this.sessionReference = reference;
     this.session = binding.session;
     this.conversationBinding = this.conversation.binding(id as SessionId);
+    this.analyticsSources = {
+      projections: binding.session.projections,
+      conversation: this.conversationBinding.snapshot,
+    };
     this.policyReady = false;
     this.inheritedThroughSeq = undefined;
     this.compatibilityReadOnly = false;
@@ -2424,6 +2472,7 @@ export class QaSessionController {
     this.unsubscribeChat?.();
     this.unsubscribeChat = undefined;
     this.conversationBinding = undefined;
+    this.analyticsSources = undefined;
     if (this.session !== undefined) {
       // Leaving the chat retires its attachment URLs; a later re-bind
       // re-resolves them from the durable store.
@@ -2604,12 +2653,23 @@ export class QaSessionController {
       const committedUserCount = projected.messages.filter(
         (message) => message.role === "user",
       ).length;
-      if (
-        committedUserCount > pending.baselineUserCount ||
-        (pending.accepted &&
-          chatLegacyOf(conversationSnapshot).turnEnds.size >
-            pending.baselineTurnEnds)
-      ) {
+      const echoed = committedUserCount > pending.baselineUserCount;
+      const turnClosed =
+        pending.accepted &&
+        chatLegacyOf(conversationSnapshot).turnEnds.size >
+          pending.baselineTurnEnds;
+      if (echoed || turnClosed) {
+        const reason = latestChatTurn(conversationSnapshot)?.end?.data.reason;
+        if (
+          !echoed &&
+          reason?.kind === "error" &&
+          isQueueAdmissionFailure(reason.error.code) &&
+          pending.requestId !== undefined &&
+          reason.error.requestId === pending.requestId
+        ) {
+          this.queueRetry = pending.retryInput;
+          this.admissionPending = false;
+        }
         this.pendingSubmission = undefined;
         // The first projection was intentionally busy while the optimistic
         // row existed. Recompute once so the same notification can restore
@@ -2622,6 +2682,11 @@ export class QaSessionController {
     }
     this.state = {
       ...projected,
+      ...(this.queueRetry !== undefined &&
+      projected.canSend &&
+      snapshot.running === false
+        ? { canRetryQueueAdmission: true }
+        : {}),
       chatAccess,
       ...(this.chatAccess?.sessionId === sessionId &&
       this.chatAccess.mode !== "owner"

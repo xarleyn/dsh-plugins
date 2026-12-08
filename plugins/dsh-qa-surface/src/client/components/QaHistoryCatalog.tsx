@@ -312,6 +312,9 @@ export function QaHistoryCatalog(props: {
       >
         <div
           className="dsh-qa-history__heading"
+          data-testid={
+            folder === undefined ? undefined : "qa-history-folder-drag"
+          }
           draggable={folder !== undefined}
           onDragStart={
             folder
@@ -324,6 +327,7 @@ export function QaHistoryCatalog(props: {
             <button
               type="button"
               className="dsh-qa-history__title"
+              data-testid="qa-history-folder-toggle"
               aria-expanded={expanded}
               aria-label={`${expanded ? "Свернуть" : "Развернуть"} каталог «${title}»`}
               onClick={() =>
@@ -353,6 +357,7 @@ export function QaHistoryCatalog(props: {
             <button
               type="button"
               className="dsh-qa-history__edit"
+              data-testid="qa-history-folder-edit"
               aria-label={`Настроить каталог «${title}»`}
               title="Настроить каталог"
               onClick={() => open({ kind: "rename", folder })}
@@ -490,10 +495,15 @@ export function QaHistoryCatalog(props: {
         onClose={() => setDialog(null)}
         footer={
           <>
-            <QaSettingsButton label="Отмена" onClick={() => setDialog(null)} />
+            <QaSettingsButton
+              label="Отмена"
+              testId="qa-history-dialog-cancel"
+              onClick={() => setDialog(null)}
+            />
             {dialog?.kind === "rename" ? (
               <QaSettingsButton
                 label="Удалить каталог"
+                testId="qa-history-folder-delete"
                 tone="danger"
                 onClick={() =>
                   setDialog({ kind: "delete", folder: dialog.folder })
@@ -501,6 +511,7 @@ export function QaHistoryCatalog(props: {
               />
             ) : null}
             <QaSettingsButton
+              testId="qa-history-dialog-confirm"
               label={
                 dialog?.kind === "move"
                   ? "Переместить"
@@ -536,6 +547,7 @@ export function QaHistoryCatalog(props: {
         ) : dialog?.kind === "move" ? (
           <QaSettingsField label="Каталог" testId="qa-history-destination">
             <select
+              data-testid="qa-history-destination-select"
               aria-label="Каталог"
               value={destination}
               onChange={(event) => setDestination(event.currentTarget.value)}
@@ -550,6 +562,7 @@ export function QaHistoryCatalog(props: {
           </QaSettingsField>
         ) : (
           <form
+            data-testid="qa-history-folder-form"
             onSubmit={(event) => {
               event.preventDefault();
               saveName();
@@ -561,6 +574,7 @@ export function QaHistoryCatalog(props: {
               hint="Виртуальный каталог хранится в этом браузере. Файлы сессий остаются на месте."
             >
               <input
+                data-testid="qa-history-folder-name-input"
                 value={name}
                 maxLength={80}
                 onChange={(event) => setName(event.currentTarget.value)}
@@ -575,6 +589,7 @@ export function QaHistoryCatalog(props: {
           <div className="dsh-qa-history__order">
             <QaSettingsButton
               label="Каталог выше"
+              testId="qa-history-folder-move-earlier"
               disabled={state.folders[0]?.id === dialog.folder.id}
               onClick={() => {
                 const index = state.folders.findIndex(
@@ -597,6 +612,7 @@ export function QaHistoryCatalog(props: {
             />
             <QaSettingsButton
               label="Каталог ниже"
+              testId="qa-history-folder-move-later"
               disabled={state.folders.at(-1)?.id === dialog.folder.id}
               onClick={() => {
                 const index = state.folders.findIndex(

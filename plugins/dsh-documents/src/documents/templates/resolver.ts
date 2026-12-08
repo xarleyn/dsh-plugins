@@ -52,14 +52,13 @@ export function resolveTemplate(
     if (name === BUILTIN_TEMPLATE_NAME) {
       return { resolved: { name, source: "builtin" }, warnings: [] };
     }
+    const available = [
+      ...new Set([BUILTIN_TEMPLATE_NAME, ...registry.templates.keys()]),
+    ].sort();
     throw new DocumentError(
       "TEMPLATE_NOT_FOUND",
-      `template "${name}" is not registered (available: ${[
-        ...[registry.templates.keys()],
-      ]
-        .sort()
-        .join(", ")})`,
-      { details: { template: name } },
+      `template "${name}" is not registered (available: ${available.join(", ")})`,
+      { details: { template: name, available } },
     );
   }
 

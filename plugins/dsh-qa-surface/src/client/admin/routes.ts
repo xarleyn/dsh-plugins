@@ -26,6 +26,7 @@ export type QaAdminRoute =
   | { readonly page: "feedback" }
   | { readonly page: "quality" }
   | { readonly page: "memory" }
+  | { readonly page: "maintenance" }
   | { readonly page: "audit" };
 
 /** The console's own base path under the surface route. */
@@ -112,6 +113,8 @@ export function parseAdminRoute(
       return { page: "quality" };
     case "memory":
       return { page: "memory" };
+    case "maintenance":
+      return { page: "maintenance" };
     case "audit":
       return { page: "audit" };
     default:
@@ -158,6 +161,8 @@ export function adminPath(
         return "/quality/analytics";
       case "memory":
         return "/memory";
+      case "maintenance":
+        return "/maintenance";
       case "audit":
         return "/audit";
     }
@@ -177,6 +182,7 @@ export function adminSectionOf(
   | "feedback"
   | "quality"
   | "memory"
+  | "maintenance"
   | "audit" {
   switch (route.page) {
     case "user":

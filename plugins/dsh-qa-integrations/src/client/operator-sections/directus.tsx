@@ -59,6 +59,7 @@ function InstanceEditor({
         <button
           type="button"
           className="qai-op__button"
+          data-testid={`${FIELD_ID}-edit`}
           disabled={control.disabled}
           onClick={() => setDraft(value)}
         >
@@ -96,6 +97,7 @@ function InstanceEditor({
         <button
           type="button"
           className="qai-op__button"
+          data-testid={`${FIELD_ID}-apply`}
           disabled={control.disabled || value === draft}
           onClick={save}
         >
@@ -104,6 +106,7 @@ function InstanceEditor({
         <button
           type="button"
           className="qai-op__button"
+          data-testid={`${FIELD_ID}-cancel`}
           onClick={() => {
             setDraft(null);
             setError(null);
@@ -161,6 +164,7 @@ export function DirectusSection({
             <button
               type="button"
               className="qai-op__button"
+              data-testid={`${FIELD_ID}-reset`}
               disabled={form.control.disabled}
               onClick={() => form.control.unset(PATH)}
             >

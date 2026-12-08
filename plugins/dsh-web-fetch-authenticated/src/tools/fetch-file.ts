@@ -30,6 +30,10 @@ export interface FileDownloader {
 export interface FetchFileToolOptions {
   readonly downloader: FileDownloader;
   readonly attachments: AttachmentStore;
+  readonly documentInputPath?: (
+    sessionId: string,
+    file: string,
+  ) => string | undefined;
 }
 
 export function createFetchFileTool(
@@ -58,6 +62,8 @@ export function createFetchFileTool(
           mediaType: { type: "string", required: true },
           bytes: { type: "integer", required: true },
           name: { type: "string", required: true },
+          readPath: { type: "string" },
+          ownerSession: { type: "string" },
           attachment: {
             type: "object",
             required: true,
@@ -65,10 +71,19 @@ export function createFetchFileTool(
           },
         },
       },
+      presentationMeta: (_args, value) =>
+        value.ownerSession === undefined
+          ? null
+          : {
+              qaDownloadedFile: {
+                sessionId: value.ownerSession,
+                attachment: value.attachment,
+              },
+            },
       render: (_args, value) => [
         {
           type: "text",
-          text: `Downloaded ${value.mediaType} (${value.bytes} bytes) from ${value.url} as "${value.name}". The attached file is immutable and available through its read-only projected path.`,
+          text: `Downloaded ${value.mediaType} (${value.bytes} bytes) from ${value.url} as "${value.name}". ${value.readPath === undefined ? "The attached file is immutable and available through its read-only projected path." : `Use ${JSON.stringify({ file: value.readPath })} with the appropriate document reader, for example spreadsheet_inspect for a workbook.`}`,
         },
         {
           type: "file",
@@ -88,12 +103,25 @@ export function createFetchFileTool(
         data: file.bytes,
         name: file.name,
       });
+      exec.signal.throwIfAborted();
+      const ownerSession = exec.agent?.session.id;
+      const hostPath =
+        ownerSession === undefined || options.documentInputPath === undefined
+          ? undefined
+          : options.attachments.fileHostPath(attachment);
+      const readPath =
+        hostPath === undefined
+          ? undefined
+          : options.documentInputPath?.(String(ownerSession), hostPath);
       return {
         url: file.url,
         mediaType: file.mediaType,
         bytes: file.bytes.byteLength,
         name: file.name,
         attachment: attachment as unknown as Record<string, never>,
+        ...(readPath === undefined
+          ? {}
+          : { readPath, ownerSession: String(ownerSession) }),
       };
     },
   });

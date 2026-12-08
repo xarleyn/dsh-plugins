@@ -37,12 +37,14 @@ export function QaSourceFilters({
     <div className="dsh-qa-sourcefilters" data-testid="qa-source-filters">
       <input
         type="search"
+        data-testid="qa-source-filter-search"
         aria-label="Поиск по тексту или ссылке"
         placeholder="Поиск по тексту или ссылке"
         value={query}
         onChange={(event) => onQuery(event.target.value)}
       />
       <select
+        data-testid="qa-source-filter-kind"
         aria-label="Тип источника"
         value={kind}
         onChange={(event) => onKind(event.target.value as typeof kind)}
@@ -63,7 +65,11 @@ export function QaSourceFilters({
         Найдено {count} из {sources.length}
       </span>
       {query !== "" || kind !== "all" ? (
-        <button type="button" onClick={onReset}>
+        <button
+          type="button"
+          data-testid="qa-source-filter-reset"
+          onClick={onReset}
+        >
           Сбросить фильтры
         </button>
       ) : null}

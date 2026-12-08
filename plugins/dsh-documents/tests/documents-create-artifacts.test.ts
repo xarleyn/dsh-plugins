@@ -225,6 +225,51 @@ describe("document_create", () => {
         { content: "# Report", formats: ["docx"], template: "corporate" },
         scope(),
       ),
-    ).rejects.toMatchObject({ code: "TEMPLATE_NOT_FOUND" });
+    ).rejects.toMatchObject({
+      code: "TEMPLATE_NOT_FOUND",
+      message: expect.stringContaining("(available: default)"),
+      details: { template: "corporate", available: ["default"] },
+    });
+  });
+
+  test("uses a granted attachment as the Word and PDF formatting reference", async () => {
+    const chat = path.join(workspace, "chat");
+    await mkdir(chat);
+    const referenceDocx = path.join(workspace, "upload.docx");
+    await writeFile(referenceDocx, docxBytes());
+    const input = {
+      content: "# Report",
+      formats: ["docx", "pdf"] as const,
+      referenceDocx,
+    };
+    const ownerScope = { ...scope(), workspaceRoot: chat };
+    await expect(runtime().create(input, ownerScope)).rejects.toMatchObject({
+      code: "FILE_NOT_FOUND",
+    });
+    const result = await runtime().create(input, {
+      ...ownerScope,
+      extraInputRoots: [referenceDocx],
+    });
+    expect(result.files.map(({ status }) => status)).toEqual([
+      "created",
+      "created",
+    ]);
+    expect(result.template).toBe("upload.docx");
+    const rendererInput = stub.calls.docx[0];
+    expect(rendererInput?.referenceDocPath).toBe(
+      path.join(rendererInput!.workDir, "reference.docx"),
+    );
+    expect(await readJson(result.manifestPath)).toMatchObject({
+      template: "upload.docx",
+      templateSha256: expect.stringMatching(/^[0-9a-f]{64}$/u),
+    });
+
+    await writeFile(referenceDocx, docxBytes({ macroEnabled: true }));
+    await expect(
+      runtime().create(input, {
+        ...ownerScope,
+        extraInputRoots: [referenceDocx],
+      }),
+    ).rejects.toMatchObject({ code: "MACRO_ENABLED_DOCUMENT" });
   });
 });

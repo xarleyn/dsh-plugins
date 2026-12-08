@@ -74,6 +74,7 @@ export interface ProviderDeps {
   readonly configSource: () => WebFetchAuthConfig;
   readonly credentials: CredentialResolver;
   readonly logger: PluginLogger;
+  readonly requiresConfluenceConnector?: (url: URL) => boolean;
 }
 
 export class AuthenticatedFetchProvider implements WebFetchProvider {
@@ -102,11 +103,13 @@ export class AuthenticatedFetchProvider implements WebFetchProvider {
 
     const startedAt = Date.now();
     try {
+      this.requireConnector(url);
       const adapterContext: AdapterRequestContext = {
         rule,
         rules: config.rules,
         globals: this.globals(),
         resolveSecrets: (candidate) => this.resolveSecrets(candidate),
+        requireConnector: this.requireConnector,
         ...(signal === undefined ? {} : { signal }),
       };
       // A rule with a content adapter serves recognized URLs from the product
@@ -162,6 +165,7 @@ export class AuthenticatedFetchProvider implements WebFetchProvider {
             rules: config.rules,
             globals: this.globals(),
             resolveSecrets: (candidate) => this.resolveSecrets(candidate),
+            requireConnector: this.requireConnector,
             ...(options.signal === undefined ? {} : { signal: options.signal }),
           },
           { accept: imageAcceptHeader(), maxBytes },
@@ -225,6 +229,7 @@ export class AuthenticatedFetchProvider implements WebFetchProvider {
           rules: config.rules,
           globals: this.globals(),
           resolveSecrets: (candidate) => this.resolveSecrets(candidate),
+          requireConnector: this.requireConnector,
           ...(options.signal === undefined ? {} : { signal: options.signal }),
         },
         { accept: "*/*", maxBytes: rule.limits.maxResponseBytes },
@@ -258,6 +263,11 @@ export class AuthenticatedFetchProvider implements WebFetchProvider {
       throw error;
     }
   }
+
+  private readonly requireConnector = (url: URL): void => {
+    if (this.deps.requiresConfluenceConnector?.(url))
+      throw errors.connectorRequired();
+  };
 
   /** Validate a caller-supplied URL into the one shape the pipeline accepts. */
   private validatedUrl(raw: string): URL {

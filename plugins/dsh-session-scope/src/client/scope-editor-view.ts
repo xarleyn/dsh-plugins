@@ -41,6 +41,7 @@ export function ScopeEditorView(props: any) {
         className: "wss-modal",
         ref: modalRef,
         role: "dialog",
+        "data-testid": "session-scope-editor",
         "aria-label": L("会话范围", "Session scope"),
       },
       React.createElement(
@@ -56,6 +57,7 @@ export function ScopeEditorView(props: any) {
           {
             type: "button",
             className: "wss-close",
+            "data-testid": "session-scope-close",
             onClick: onClose,
             "aria-label": L("关闭", "Close"),
           },
@@ -90,6 +92,7 @@ export function ScopeEditorView(props: any) {
               key: option.value,
               type: "button",
               role: "radio",
+              "data-testid": `session-scope-mode-${option.value}`,
               "aria-checked": snap.mode === option.value,
               className:
                 "wss-mode" +
@@ -123,6 +126,7 @@ export function ScopeEditorView(props: any) {
             {
               type: "button",
               className: "wss-btn wss-btnGhost",
+              "data-testid": "session-scope-retry",
               onClick: retry,
               style: { marginLeft: 8 },
             },
@@ -144,6 +148,7 @@ export function ScopeEditorView(props: any) {
                 {
                   type: "button",
                   className: "wss-crumb",
+                  "data-testid": "session-scope-breadcrumb",
                   title: displayPath(crumb.path, snap.root),
                   onClick: function () {
                     if (crumb.path !== snap.path) enter(crumb.path);
@@ -156,7 +161,10 @@ export function ScopeEditorView(props: any) {
         ),
       React.createElement(
         "div",
-        { className: "wss-tree" },
+        {
+          className: "wss-tree",
+          "data-testid": "session-scope-directory-list",
+        },
         snap.loading &&
           React.createElement(
             "div",
@@ -172,6 +180,7 @@ export function ScopeEditorView(props: any) {
               "button",
               {
                 type: "button",
+                "data-testid": "session-scope-current-directory-toggle",
                 className:
                   "wss-check" +
                   (coveringRoot(snap.path, snap.draft) !== undefined
@@ -255,6 +264,7 @@ export function ScopeEditorView(props: any) {
               {
                 key: entry.path,
                 className: "wss-row",
+                "data-testid": "session-scope-open-directory",
                 onClick: function () {
                   enter(entry.path);
                 },
@@ -264,6 +274,7 @@ export function ScopeEditorView(props: any) {
                 {
                   type: "button",
                   className: "wss-check" + (on ? " wss-checkOn" : ""),
+                  "data-testid": "session-scope-directory-toggle",
                   disabled: snap.saving || (on && !self),
                   "aria-label":
                     L("切换目录", "Toggle directory") +
@@ -359,6 +370,7 @@ export function ScopeEditorView(props: any) {
           {
             type: "button",
             className: "wss-btn wss-btnDanger",
+            "data-testid": "session-scope-clear-all",
             disabled: snap.saving || snap.draft.length === 0,
             onClick: function () {
               clearAll();
@@ -371,6 +383,7 @@ export function ScopeEditorView(props: any) {
           {
             type: "button",
             className: "wss-btn wss-btnPrimary",
+            "data-testid": "session-scope-apply",
             disabled: snap.saving,
             onClick: function () {
               save(snap.mode, snap.draft);

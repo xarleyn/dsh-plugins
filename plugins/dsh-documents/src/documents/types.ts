@@ -97,6 +97,8 @@ export interface DocumentCreateInput {
   readonly filename?: string;
   readonly formats: readonly CreateFormat[];
   readonly template?: string;
+  /** One readable DOCX used as the formatting reference instead of a named template. */
+  readonly referenceDocx?: string;
   readonly title?: string;
   readonly metadata?: Readonly<Record<string, string>>;
   readonly assets?: readonly DocumentAssetInput[];

@@ -258,6 +258,7 @@ function apply(ctx: any): () => void {
             ? "wss-btnScope wss-btnScopeHero"
             : "wss-btnScope",
         "data-session-scope-button": true,
+        "data-testid": "session-scope-open",
         "aria-haspopup": "dialog",
         "aria-expanded": open,
         "aria-label": label,

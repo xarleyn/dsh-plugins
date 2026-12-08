@@ -58,8 +58,14 @@ function GuideBody({ markdown }: { readonly markdown: string }) {
     <div className="dsh-qa-guide">
       <div className="dsh-qa-md">{blocks.intro}</div>
       {blocks.sections.map((section, index) => (
-        <details className="dsh-qa-guide__topic" key={index}>
-          <summary>{section.heading}</summary>
+        <details
+          className="dsh-qa-guide__topic"
+          key={index}
+          data-testid="qa-guide-topic"
+        >
+          <summary data-testid="qa-guide-topic-toggle">
+            {section.heading}
+          </summary>
           <div className="dsh-qa-md">{section.body}</div>
         </details>
       ))}
@@ -148,6 +154,7 @@ function QaUsageGuide({
         <div
           ref={content}
           className="dsh-qa-guide-dialog__content"
+          data-testid="qa-guide-content"
           role="region"
           aria-label="Текст памятки"
           tabIndex={0}

@@ -62,12 +62,9 @@ User → primary agent → research / tools / background subagents
 - Each review round runs against a wall-clock deadline
   (`reviewer.roundTimeoutMs`, default 10 minutes, `0` disables). An expired
   deadline aborts what the backend can cancel (a subagent child; a domain
-  expert run is owned by its service and its late result is dropped), ends the
-  round as a reviewer failure under the configured failure policy — the honest
-  unverified qualification, never a PASS — and releases the turn instead of
-  holding it open while a stuck reviewer never answers. The deadline adds no
-  retries of its own; transport retries stay with the provider's configured
-  retry policy.
+  expert run is owned by its service and its late result is dropped). When
+  another round is available, the gate retries the same candidate once. A
+  second timeout or exhausted round budget applies the failure policy.
 - A revision steer admits exactly one visible artifact: the corrected answer.
   Findings are handed back as a delimited `<review_notes>` block, and the steer
   asks for no account of the review — a demand to "state the disproof" of a
@@ -198,10 +195,10 @@ What happens when the review could not complete — reviewer failure, malformed
 verdict, or rounds exhausted:
 
 - `open` — allow the answer; audit the failure.
-- `warn` (default) — allow the answer, but steer an instruction requiring the
-  primary to explicitly qualify that independent verification did not complete.
-- `closed` — steer a demand to revise the answer or end with an explicit
-  unverified-answer notice; the answer is never presented as verified.
+- `warn` (default) — finish with the supported result and the specific
+  verification gap in the answer. Publish the exact candidate's failure receipt.
+- `closed` — request a correction grounded in direct evidence, with explicit
+  limits on what can be verified. The receipt carries the review status.
 
 A reviewer failure is **never converted into a PASS**. At most one failure
 steer is issued per user turn, so the loop cannot livelock. Note the honest bound:
@@ -209,6 +206,13 @@ a plugin cannot hard-block a turn at this seam — `closed` mode forces a
 revision-or-disclaim step rather than silently dropping the answer.
 
 ## Configuration
+
+`connectorEvidence` is empty by default. Each entry names an exact `origin`
+and the `jiraProjects` or `confluenceSpaces` approved for the configured
+reviewer. The gate can pass a bounded excerpt from a successful native read in
+the same request, without giving the reviewer connector credentials. Keep
+protected sources outside this list. The local workbook route uses its own
+producer receipts.
 
 ```yaml
 enabled: true
@@ -262,7 +266,7 @@ an individual deadline or tool limit; a failed review is never converted into a 
 | `reviewer.agentPreset` | Agent Preset id for the native reviewer. The selected provider must support preset selection. |
 | `reviewer.allowedTools` | Trusted tool names. With enforcement enabled, an empty list permits only native result capture. |
 | `reviewer.enforceAllowedTools` | Apply the list throughout the local review tree. Defaults to `false`, which preserves preset behavior and the native backend's `TOOL_UNFILTERABLE` diagnostic. |
-| `reviewer.roundTimeoutMs` | Wall-clock budget for one review round (10000–1800000, default 600000; `0` disables). An expired deadline ends the round under the failure policy instead of holding the turn open. |
+| `reviewer.roundTimeoutMs` | Wall-clock budget for one round (10000–1800000, default 600000, `0` disables). A timeout allows one retry within `maxReviewRounds`. |
 | `maxReviewRounds` | Review/revision rounds per user turn before the failure policy applies (1–10). |
 | `failMode` | `open` / `warn` / `closed`, see above. |
 | `trackBackgroundDelegations` | Suppress review while the session's background work is pending. |

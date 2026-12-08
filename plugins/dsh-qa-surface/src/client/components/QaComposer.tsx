@@ -30,6 +30,8 @@ import { isReviewInProgress } from "../answer-review.js";
 import { useQaFileDrop } from "../use-qa-file-drop.js";
 import type { QaAnswerMode } from "../../shared/answer-modes.js";
 import { QaAnswerModes } from "./QaAnswerModes.js";
+import { QaComposerAnalytics } from "./QaComposerAnalytics.js";
+import type { QaSessionAnalyticsSources } from "../session-analytics.js";
 import { QaComposerAddMenu } from "./QaComposerAddMenu.js";
 import {
   isSearchSource,
@@ -41,6 +43,7 @@ export interface QaComposerProps {
   readonly modelSelector?: ReactNode;
   readonly answerModes?: readonly QaAnswerMode[];
   readonly onAnswerModesChange?: (modes: readonly QaAnswerMode[]) => void;
+  readonly analyticsSources?: QaSessionAnalyticsSources | undefined;
   readonly placeholder: string;
   /** Shown while the chat is empty; the label reads, the prompt sends. */
   readonly quickQuestions?: readonly QaQuickQuestion[];
@@ -435,6 +438,7 @@ export const QaComposer = memo(function QaComposer(props: QaComposerProps) {
             <small>Только для этого сообщения</small>
             <button
               type="button"
+              data-testid="qa-composer-source-remove"
               disabled={submitting}
               aria-label="Убрать источник"
               onClick={() => {
@@ -587,6 +591,9 @@ export const QaComposer = memo(function QaComposer(props: QaComposerProps) {
               disabled={!props.canSend || submitting}
               onChange={props.onAnswerModesChange}
             />
+          )}
+          {props.analyticsSources === undefined ? null : (
+            <QaComposerAnalytics sources={props.analyticsSources} />
           )}
           {props.running && props.showStop ? (
             <button

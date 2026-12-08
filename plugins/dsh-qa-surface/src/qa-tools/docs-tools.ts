@@ -168,8 +168,9 @@ const DOCS_UNAVAILABLE = `this chat's workspace has no ${QA_DOCS_DIRECTORY}/ dir
 const DOCS_NOT_A_DIRECTORY = `the ${QA_DOCS_DIRECTORY}/ entry in this chat's workspace is not a real directory (it is a file or a link), and documentation is never followed through a link.`;
 const DOCS_ESCAPE = `the ${QA_DOCS_DIRECTORY}/ directory resolves outside the calling chat's workspace, so the documentation tree is refused.`;
 const INVALID_QUERY = "no query was given: pass the phrase to look for.";
-const INVALID_PATTERN =
-  "the search query is not a valid regular expression. Use grep-style syntax, for example `brigadir|brigada`, and escape punctuation that should be literal.";
+const SIMPLE_QUERY_EXAMPLE =
+  'Try a single word ({"query":"token"}) or an exact phrase ({"query":"token is issued"}). Spaces are literal.';
+const INVALID_PATTERN = `the search query is not a valid regular expression. ${SIMPLE_QUERY_EXAMPLE} Escape punctuation that should be literal.`;
 const UNSAFE_PATTERN =
   "the search query uses grouping or repetition, which this bounded search does not execute. Remove unescaped parentheses and quantifiers (*, +, ?, {n}, including .* and .+). Keep | alternatives of single keywords, character classes and anchors; | itself is supported. Escape punctuation that should be literal.";
 const QUERY_TOO_LONG = `the search query is longer than ${MAX_QUERY_PATTERN_CHARS} characters. Narrow the regular expression and try again.`;
@@ -259,6 +260,10 @@ export interface QaDocsHit extends QaDocsIdentity {
   readonly line: number;
   /** The matched line, trimmed and bounded. */
   readonly text: string;
+  readonly read: Pick<QaDocsReadRequest, "path"> & {
+    readonly from: number;
+    readonly source?: string;
+  };
 }
 
 /** The outcome of one documentation search. */
@@ -579,6 +584,7 @@ function unsafeSearchToken(query: string): string | undefined {
 
 export interface QaDocsSearchRequest {
   readonly query: string;
+  readonly source?: string | undefined;
   readonly version?: string | undefined;
   readonly module?: string | undefined;
   readonly path?: string | undefined;
@@ -784,7 +790,7 @@ export async function searchDocumentation(
   if (unsafeToken !== undefined) {
     throw new QaDocsError(
       "invalid-request",
-      `${UNSAFE_PATTERN} Rejected token: ${JSON.stringify(unsafeToken)}.`,
+      `${UNSAFE_PATTERN} Rejected token: ${JSON.stringify(unsafeToken)}. ${SIMPLE_QUERY_EXAMPLE}`,
     );
   }
   let pattern: RegExp;
@@ -852,14 +858,20 @@ export async function searchDocumentation(
     for (const [index, line] of lines.entries()) {
       pattern.lastIndex = 0;
       if (!pattern.test(line)) continue;
+      const path = reportPath(pathFromDocs);
+      const lineNumber = index + 1;
       const hit: QaDocsHit = {
-        path: reportPath(pathFromDocs),
-        line: index + 1,
+        path,
+        line: lineNumber,
         text: boundedLine(line),
+        read: {
+          path,
+          from: lineNumber,
+          ...(request.source === undefined ? {} : { source: request.source }),
+        },
         ...identity,
       };
-      const size =
-        Buffer.byteLength(`${hit.path}:${hit.line}: ${hit.text}`) + 1;
+      const size = Buffer.byteLength(renderDocsHit(hit)) + 1;
       if (
         hits.length >= limit ||
         usedBytes + size > QA_DOCS_SEARCH_BYTE_BUDGET
@@ -955,6 +967,10 @@ function identityLabel(identity: QaDocsIdentity): string {
   return filtersOf(identity);
 }
 
+function renderDocsHit(hit: QaDocsHit): string {
+  return `  ${hit.path}:${hit.line}${identityLabel(hit)} ${hit.text}\n  docs_read ${JSON.stringify(hit.read)}`;
+}
+
 /**
  * `docs_search` — the catalog's documentation search.
  *
@@ -968,7 +984,7 @@ export function createDocsSearchTool(
 ): ToolDefinition {
   return defineTool({
     name: "docs_search",
-    description: `Search the stand's documentation, which lives ${docsLayout(options)}. Use it for published product facts and procedures. Verify memory leads against this corpus. Query is a case-insensitive, safe grep-style regular expression. Use single keywords or alternatives such as \`brigadir|brigada\`. Grouping and repetition are refused to keep execution bounded. Narrow by version, module or path. Open a hit with docs_read using its path and line (from). Pass the same source separately when a hit carries a source id. A truncated result is partial.${defaultVersionNote(options)}`,
+    description: `Search the stand's documentation, which lives ${docsLayout(options)}. Use it for published product facts and procedures. Verify memory leads against this corpus. Query is a case-insensitive, safe grep-style regular expression. Use single keywords or alternatives such as \`brigadir|brigada\`. Grouping and repetition are refused to keep execution bounded. Narrow by version, module or path. Open a hit with docs_read using the arguments printed under it (the hit's read object). A truncated result is partial.${defaultVersionNote(options)}`,
     parameters: {
       source: CODE_SOURCE_PARAMETER,
       query: {
@@ -1014,6 +1030,16 @@ export function createDocsSearchTool(
                 path: { type: "string", required: true },
                 line: { type: "number", required: true },
                 text: { type: "string", required: true },
+                read: {
+                  type: "object",
+                  required: true,
+                  additionalProperties: false,
+                  properties: {
+                    path: { type: "string", required: true },
+                    from: { type: "number", required: true },
+                    source: { type: "string" },
+                  },
+                },
                 version: { type: "string" },
                 module: { type: "string" },
               },
@@ -1045,11 +1071,7 @@ export function createDocsSearchTool(
         const lines = [
           `${result.source === undefined ? "" : `[${result.source}] `}${result.hits.length} match(es) for "${result.query}" in ${QA_DOCS_DIRECTORY}/${filters === "" ? "" : filters} (${result.filesScanned} file(s) scanned)${result.truncated ? " — truncated, narrow with version, module or path" : ""}:`,
         ];
-        for (const hit of result.hits) {
-          lines.push(
-            `  ${hit.path}:${hit.line}${identityLabel(hit)} ${hit.text}`,
-          );
-        }
+        for (const hit of result.hits) lines.push(renderDocsHit(hit));
         return [{ type: "text", text: lines.join("\n") }];
       },
     },
@@ -1080,6 +1102,7 @@ export function createDocsSearchTool(
         );
       const result = await searchDocumentation(root, {
         query: args.query,
+        source: source?.docsVersion === undefined ? undefined : source.id,
         version: source?.docsVersion ?? versionFor(options, args),
         module: args.module,
         path: args.path,
@@ -1203,6 +1226,11 @@ export function createDocsReadTool(
         result.text.split("\n").forEach((line, index) => {
           lines.push(`${result.from + index}  ${line}`);
         });
+        if (result.text.includes("_assets/")) {
+          lines.push(
+            `File for resolving relative image links: ${result.absolutePath}`,
+          );
+        }
         return [{ type: "text", text: lines.join("\n") }];
       },
     },

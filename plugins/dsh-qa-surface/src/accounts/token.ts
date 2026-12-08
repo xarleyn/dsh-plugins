@@ -33,6 +33,68 @@ export function mintToken(secret: string, payload: TokenPayload): string {
   return `v1.${encoded}.${signature}`;
 }
 
+/** Verify the envelope and HMAC only; expiry and account checks stay to callers. */
+function verifySignedPayload(
+  secret: string,
+  token: string,
+): {
+  readonly payload: string;
+  readonly decoded: Record<string, unknown>;
+} | null {
+  if (typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return null;
+  const payload = parts[1];
+  const signature = parts[2];
+  if (payload === undefined || signature === undefined) return null;
+  try {
+    const expected = createHmac("sha256", secret).update(payload).digest();
+    const expectedSignature = base64Url(expected);
+    if (
+      signature.length !== expectedSignature.length ||
+      !timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))
+    ) {
+      return null;
+    }
+    const decoded = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    ) as unknown;
+    return typeof decoded === "object" && decoded !== null
+      ? { payload, decoded: decoded as Record<string, unknown> }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Decode a token whose signature is valid even when it has expired. Renewal
+ * uses it to find the server-side session behind an expired QA token; the
+ * caller still checks the token version, the account row and the session row.
+ */
+export function decodeTokenPayload(
+  secret: string,
+  token: string,
+): TokenPayload | null {
+  const signed = verifySignedPayload(secret, token);
+  if (signed === null) return null;
+  const { decoded } = signed;
+  if (
+    typeof decoded.uid !== "string" ||
+    typeof decoded.exp !== "number" ||
+    !Number.isFinite(decoded.exp) ||
+    typeof decoded.ver !== "number" ||
+    (decoded.sid !== undefined && typeof decoded.sid !== "string")
+  )
+    return null;
+  return {
+    uid: decoded.uid,
+    exp: decoded.exp,
+    ver: decoded.ver,
+    ...(typeof decoded.sid === "string" ? { sid: decoded.sid } : {}),
+  };
+}
+
 /**
  * Verify a v1 account token against the current secret and account list and
  * return its user id, or null for anything malformed, foreign-signed,
@@ -48,27 +110,9 @@ export function verifyToken(
   users: readonly TokenUser[],
   sessionActive?: (id: string, userId: string) => boolean,
 ): string | null {
-  if (typeof token !== "string") return null;
-  const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== "v1") return null;
-  const payload = parts[1];
-  const signature = parts[2];
-  if (payload === undefined || signature === undefined) return null;
-  let expected: Buffer;
-  let decoded: { uid?: unknown; exp?: unknown; ver?: unknown; sid?: unknown };
-  try {
-    expected = createHmac("sha256", secret).update(payload).digest();
-    const expectedSignature = base64Url(expected);
-    if (
-      signature.length !== expectedSignature.length ||
-      !timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))
-    ) {
-      return null;
-    }
-    decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  } catch {
-    return null;
-  }
+  const signed = verifySignedPayload(secret, token);
+  if (signed === null) return null;
+  const { decoded } = signed;
   if (
     typeof decoded.uid !== "string" ||
     typeof decoded.exp !== "number" ||

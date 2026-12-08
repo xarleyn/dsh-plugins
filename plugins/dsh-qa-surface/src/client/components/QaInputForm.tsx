@@ -301,6 +301,7 @@ export function QaInputForm(props: Props) {
     return (
       <section
         className="dsh-qa-form dsh-qa-form--summary"
+        data-testid="qa-input-form"
         aria-label={record.schema.title}
       >
         <div>
@@ -314,6 +315,7 @@ export function QaInputForm(props: Props) {
         </div>
         <button
           type="button"
+          data-testid="qa-input-form-dismiss"
           aria-label="Скрыть отправленную форму"
           onClick={() => {
             setHidden(true);
@@ -326,7 +328,10 @@ export function QaInputForm(props: Props) {
     );
   if (collapsed)
     return (
-      <section className="dsh-qa-form dsh-qa-form--summary">
+      <section
+        className="dsh-qa-form dsh-qa-form--summary"
+        data-testid="qa-input-form"
+      >
         <div>
           <strong className="title-3">{record.schema.title}</strong>
           <p className="dsh-qa-form__hint">
@@ -334,11 +339,19 @@ export function QaInputForm(props: Props) {
           </p>
         </div>
         <div className="dsh-qa-form__file-actions">
-          <button type="button" onClick={() => setCollapsed(false)}>
+          <button
+            type="button"
+            data-testid="qa-input-form-open"
+            onClick={() => setCollapsed(false)}
+          >
             Открыть форму
           </button>
           {!record.waiting && (
-            <button type="button" onClick={() => props.onResume(record.id)}>
+            <button
+              type="button"
+              data-testid="qa-input-form-resume"
+              onClick={() => props.onResume(record.id)}
+            >
               Продолжить с агентом
             </button>
           )}
@@ -346,7 +359,11 @@ export function QaInputForm(props: Props) {
       </section>
     );
   return (
-    <section className="dsh-qa-form" aria-label={record.schema.title}>
+    <section
+      className="dsh-qa-form"
+      data-testid="qa-input-form"
+      aria-label={record.schema.title}
+    >
       <header>
         <div className="dsh-qa-form__heading">
           <strong className="title-3">{record.schema.title}</strong>
@@ -386,6 +403,7 @@ export function QaInputForm(props: Props) {
           <button
             key={s.id}
             type="button"
+            data-testid="qa-input-form-step-select"
             aria-current={index === record.step ? "step" : undefined}
             disabled={saving}
             onClick={() => action(() => save(index))}
@@ -402,6 +420,7 @@ export function QaInputForm(props: Props) {
             {conflict.current && (
               <button
                 type="button"
+                data-testid="qa-input-form-conflict-reload"
                 onClick={() =>
                   action(async () => {
                     await queue.current.catch(() => undefined);
@@ -425,10 +444,19 @@ export function QaInputForm(props: Props) {
         )}
         {download && (
           <p>
-            <a href={download.url} download={download.name}>
+            <a
+              href={download.url}
+              download={download.name}
+              data-testid="qa-input-form-file-download"
+            >
               Скачать {download.name}
             </a>{" "}
-            <a href={download.url} target="_blank" rel="noopener noreferrer">
+            <a
+              href={download.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="qa-input-form-file-open"
+            >
               Открыть файл
             </a>
           </p>
@@ -550,6 +578,7 @@ export function QaInputForm(props: Props) {
           <div className="dsh-qa-form__navigation">
             <button
               type="button"
+              data-testid="qa-input-form-back"
               disabled={record.step === 0 || saving}
               onClick={() => action(() => save(record.step - 1))}
             >
@@ -558,6 +587,7 @@ export function QaInputForm(props: Props) {
             <button
               type="button"
               className="dsh-qa-form__primary"
+              data-testid="qa-input-form-continue"
               disabled={saving || blocked}
               onClick={() =>
                 action(async () => {
@@ -578,6 +608,7 @@ export function QaInputForm(props: Props) {
           <div className="dsh-qa-form__secondary">
             <button
               type="button"
+              data-testid="qa-input-form-save-and-close"
               onClick={() =>
                 action(async () => {
                   await save();
@@ -589,7 +620,11 @@ export function QaInputForm(props: Props) {
               Сохранить и выйти
             </button>
             {props.canStop && (
-              <button type="button" onClick={stop}>
+              <button
+                type="button"
+                data-testid="qa-input-form-stop"
+                onClick={stop}
+              >
                 Остановить
               </button>
             )}
@@ -676,7 +711,11 @@ function ActiveInputForms(props: FormListProps) {
             Не удалось загрузить пошаговые формы. Проверьте соединение и
             повторите загрузку.
           </span>
-          <button type="button" onClick={() => setRetry((value) => value + 1)}>
+          <button
+            type="button"
+            data-testid="qa-input-forms-retry"
+            onClick={() => setRetry((value) => value + 1)}
+          >
             Повторить загрузку форм
           </button>
         </div>

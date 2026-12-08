@@ -24,6 +24,7 @@ export function CredentialHelpSection(props: {
   overridden: (path: readonly string[]) => boolean;
 }): ReactElement {
   const base = ["credentialHelp", props.provider] as const;
+  const testId = `qa-integrations-${props.provider}-credential-help`;
   const control: ControlProps = {
     disabled: props.disabled,
     write: props.write,
@@ -31,11 +32,11 @@ export function CredentialHelpSection(props: {
     overridden: props.overridden,
   };
   return (
-    <details
-      className="qai-op__subsection"
-      data-testid={`qa-integrations-${props.provider}-credential-help`}
-    >
-      <summary className="qai-op__section-summary">
+    <details className="qai-op__subsection" data-testid={testId}>
+      <summary
+        className="qai-op__section-summary"
+        data-testid={`${testId}-summary`}
+      >
         <span className="qai-op__section-title">{props.provider}</span>
         {Object.keys(props.override).length === 0 ? (
           <span className="qai-op__hint">встроенная подсказка</span>

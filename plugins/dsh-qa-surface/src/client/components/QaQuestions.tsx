@@ -198,6 +198,7 @@ function QaQuestionForm({
                 >
                   <input
                     type={question.multiSelect ? "checkbox" : "radio"}
+                    data-testid="qa-question-option-input"
                     name={`qa-question-${request.id}-${question.id}`}
                     checked={checked}
                     onChange={() => select(option.label)}

@@ -8,6 +8,10 @@ import {
   spaceInBoundary,
 } from "../../src/providers/confluence/index.js";
 import { COMPANY, SANDBOX, config, stub } from "./shared.js";
+import {
+  protectedConfluenceBases,
+  requiresConfluenceConnector,
+} from "../../src/providers/confluence/web-read-policy.js";
 
 /** Two listed spaces, the keys the operations and the CQL address them by. */
 const BOUNDARY = Object.freeze({
@@ -15,6 +19,33 @@ const BOUNDARY = Object.freeze({
 });
 
 describe("Confluence service boundary", () => {
+  it("routes configured space-scoped sites to native policy and leaves separate sites alone", () => {
+    const site = {
+      id: "wiki",
+      baseUrl: "https://wiki.example.corp/confluence",
+      deploymentType: "data-center" as const,
+    };
+    const protectedConfig = resolveConfig({
+      enabled: true,
+      confluence: { enabled: true, instances: [site], allowedSpaces: ["ENG"] },
+    });
+    const bases = protectedConfluenceBases(protectedConfig);
+    expect(
+      requiresConfluenceConnector(new URL(`${site.baseUrl}/pages/123`), bases),
+    ).toBe(true);
+    expect(
+      requiresConfluenceConnector(
+        new URL("https://wiki.example.corp/public/guide"),
+        bases,
+      ),
+    ).toBe(false);
+    expect(
+      requiresConfluenceConnector(
+        new URL("https://public.example.corp/confluence/pages/123"),
+        bases,
+      ),
+    ).toBe(false);
+  });
   it("covers a listed key in any case, and refuses a stranger", () => {
     expect(spaceInBoundary(BOUNDARY, "ENG")).toBe(true);
     expect(spaceInBoundary(BOUNDARY, "eng")).toBe(true);

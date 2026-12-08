@@ -142,7 +142,7 @@ export function Section(props: {
   state?: string;
   open?: boolean;
   /** The stable hook a test reaches this section by, whatever its caption says. */
-  testId?: string;
+  testId: string;
   children: ReactNode;
 }): ReactElement {
   return (
@@ -151,7 +151,10 @@ export function Section(props: {
       data-testid={props.testId}
       open={props.open}
     >
-      <summary className="qai-op__section-summary">
+      <summary
+        className="qai-op__section-summary"
+        data-testid={`${props.testId}-summary`}
+      >
         <span className="qai-op__section-title">{props.title}</span>
         {props.state === undefined || props.state === "" ? null : (
           <span className="qai-op__section-state">{props.state}</span>
@@ -204,7 +207,7 @@ export function Group(props: {
 export function LimitsGroup(props: {
   hint?: string;
   /** The stable hook a test reaches this drawer by, whatever its caption says. */
-  testId?: string;
+  testId: string;
   children: ReactNode;
 }): ReactElement {
   return (
@@ -212,7 +215,10 @@ export function LimitsGroup(props: {
       className="qai-op__group qai-op__group--limits"
       data-testid={props.testId}
     >
-      <summary className="qai-op__group-summary">
+      <summary
+        className="qai-op__group-summary"
+        data-testid={`${props.testId}-summary`}
+      >
         <span className="qai-op__group-title">Ограничения и повторы</span>
         <span className="qai-op__group-hint">
           {props.hint ?? "потолки ответов и повторы при ошибках провайдера"}

@@ -464,6 +464,32 @@ const configSchema = z.object({
             .number()
             .step(1)
             .default(D.accounts.oidc.sessionTtlSeconds),
+          renewal: z
+            .object({
+              enabled: z.boolean().default(D.accounts.oidc.renewal.enabled),
+              refresh: z.boolean().default(D.accounts.oidc.renewal.refresh),
+              silent: z.boolean().default(D.accounts.oidc.renewal.silent),
+              leewaySeconds: z
+                .number()
+                .step(1)
+                .default(D.accounts.oidc.renewal.leewaySeconds),
+              maxSessionSeconds: z
+                .number()
+                .step(1)
+                .default(D.accounts.oidc.renewal.maxSessionSeconds),
+              silentMaxAttempts: z
+                .number()
+                .step(1)
+                .default(D.accounts.oidc.renewal.silentMaxAttempts),
+              silentRetrySeconds: z
+                .number()
+                .step(1)
+                .default(D.accounts.oidc.renewal.silentRetrySeconds),
+              rotateRefreshToken: z
+                .boolean()
+                .default(D.accounts.oidc.renewal.rotateRefreshToken),
+            })
+            .default({ ...D.accounts.oidc.renewal }),
         })
         .default({ ...D.accounts.oidc }),
       allowRegistration: z.boolean().default(D.accounts.allowRegistration),

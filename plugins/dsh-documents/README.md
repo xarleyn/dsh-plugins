@@ -89,7 +89,7 @@ half-up rounding per line to two decimals. No price or tax treatment is inferred
 
 | Tool                   | What it does                                                                                    |
 | ---------------------- | ----------------------------------------------------------------------------------------------- |
-| `document_create`      | Markdown → DOCX and/or PDF through a registered template, as one artifact bundle                |
+| `document_create`      | Markdown → DOCX and/or PDF using a registered layout or an uploaded DOCX as the reference       |
 | `document_to_markdown` | DOCX/PDF → Markdown, with tables, assets and OCR policy                                         |
 | `document_from_url`    | Fetch an online document or attachment and store its text as an artifact                        |
 | `document_convert`     | A supported document to another supported format (`md → docx/pdf`, `docx → pdf/md`, `pdf → md`) |
@@ -301,20 +301,14 @@ module. It uses the original UTF-16 units and 512-unit limit. Node loads the
 module in-process on the first applicable comparison. The JavaScript
 implementation remains available when WebAssembly code generation is disabled.
 
-From this package directory, rebuild the checked-in module with the pinned Rust
-image. The compiler rewrites build paths to keep workstation paths out of the
-published module.
+The Rust source is in the sibling `dsh-tools` repository under
+`crates/dsh-edit-distance`. From the root of `dsh-tools`, rebuild the checked-in
+module with the pinned Rust image and copy it into this package:
 
 ```sh
-docker run --rm --mount "type=bind,source=$PWD/native,target=/native" \
-  -w /native/edit-distance rust:1.99.1-bookworm sh -ec '
-    rustup target add wasm32-unknown-unknown
-    CARGO_TARGET_DIR=/tmp/target \
-    RUSTFLAGS="--remap-path-prefix=/native/edit-distance=/src/edit-distance --remap-path-prefix=/usr/local/cargo/registry/src=/cargo" \
-      cargo build --release --locked --target wasm32-unknown-unknown
-    cp /tmp/target/wasm32-unknown-unknown/release/dsh_edit_distance.wasm /native/edit-distance.wasm
-  '
-pnpm run check
+docker build --target wasm --output type=local,dest=target/wasm .
+cp target/wasm/edit-distance.wasm ../dsh-plugins/plugins/dsh-documents/native/
+pnpm --dir ../dsh-plugins --filter @yadsh/dsh-documents run check
 ```
 
 Both benchmark modes use the same built plugin and compare the same 180 edited

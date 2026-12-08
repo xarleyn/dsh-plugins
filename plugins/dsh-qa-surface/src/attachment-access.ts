@@ -36,6 +36,9 @@ export class QaAttachmentAccess {
   constructor(
     private readonly ctx: Context,
     private readonly recovery: QaAttachmentRecovery = {},
+    private readonly documentAssetsRoot?: (
+      sessionId: string,
+    ) => string | undefined,
   ) {}
 
   root(): string | undefined {
@@ -81,22 +84,48 @@ export class QaAttachmentAccess {
     this.publish(parent.scope);
   }
 
-  /** Only Host-admitted file blocks are authority; text and tool output are not. */
+  /** Only Host-admitted uploads and the downloader's native receipt grant access. */
   observe(sessionId: string, events: readonly unknown[]): void {
     const binding = this.bindings.get(sessionId);
     if (binding === undefined) return;
     const host = this.ctx.get("attachments") as
-      { fileHostPath?(ref: unknown): string | undefined } | undefined;
+      | {
+          fileHostPath?(ref: unknown): string | undefined;
+          imageHostPath?(ref: unknown): string | undefined;
+        }
+      | undefined;
     for (const value of events) {
       const event = record(value);
+      const data = record(event?.data);
+      if (event?.type === "tool/result") {
+        const message = record(data?.message);
+        const receipt = record(record(data?.meta)?.qaDownloadedFile);
+        if (
+          receipt?.sessionId === sessionId &&
+          message?.isError !== true &&
+          receipt.attachment !== undefined
+        ) {
+          try {
+            const file = host?.fileHostPath?.(receipt.attachment);
+            if (file !== undefined) this.grantFile(sessionId, file);
+          } catch {
+            // A stale or invalid attachment reference grants nothing.
+          }
+        }
+        continue;
+      }
       if (event?.type !== "user/message") continue;
-      const content = record(event.data)?.content;
+      const content = data?.content;
       if (!Array.isArray(content)) continue;
       for (const raw of content) {
         const part = record(raw);
-        if (part?.type !== "file") continue;
         try {
-          const file = host?.fileHostPath?.(part.attachment);
+          const file =
+            part?.type === "file"
+              ? host?.fileHostPath?.(part.attachment)
+              : part?.type === "image"
+                ? host?.imageHostPath?.(part.attachment)
+                : undefined;
           if (file !== undefined) this.grantFile(sessionId, file);
         } catch {
           // Invalid or unsupported Host reference never widens access.
@@ -106,8 +135,8 @@ export class QaAttachmentAccess {
     this.publish(binding.scope);
   }
 
-  /** Called only after a durable form's bytes and session ownership are verified. */
-  grantFile(sessionId: string, file: string): void {
+  /** Callers must establish ownership before granting access to verified bytes. */
+  grantFile(sessionId: string, file: string): string | undefined {
     const binding = this.bindings.get(sessionId);
     const root = this.root();
     if (binding === undefined || root === undefined || !path.isAbsolute(file))
@@ -119,9 +148,11 @@ export class QaAttachmentAccess {
         !statSync(canonical).isFile()
       )
         return;
-      if (binding.scope.files.has(canonical)) return;
-      binding.scope.files.add(canonical);
-      this.publish(binding.scope);
+      if (!binding.scope.files.has(canonical)) {
+        binding.scope.files.add(canonical);
+        this.publish(binding.scope);
+      }
+      return canonical;
     } catch {
       // Missing bytes or a symlink outside the store are not a file grant.
     }
@@ -136,18 +167,23 @@ export class QaAttachmentAccess {
       Partial<Pick<DocumentsFace, "registerInputRoots">> | undefined;
     if (documents?.registerInputRoots === undefined) return;
     const files = [...scope.files];
-    if (files.length === 0) return;
     for (const id of scope.members) {
       const binding = this.bindings.get(id);
+      if (binding === undefined) continue;
+      const assetsRoot = this.documentAssetsRoot?.(id);
+      const roots = assetsRoot === undefined ? files : [...files, assetsRoot];
       if (
-        binding === undefined ||
-        (binding.publisher === documents &&
-          binding.published?.length === files.length)
+        binding.publisher === documents &&
+        binding.published?.length === roots.length &&
+        binding.published.every((root, index) => root === roots[index])
       )
         continue;
       binding.revoke?.();
-      binding.revoke = documents.registerInputRoots(id, files);
-      binding.published = files;
+      binding.revoke =
+        roots.length === 0
+          ? undefined
+          : documents.registerInputRoots(id, roots);
+      binding.published = roots;
       binding.publisher = documents;
     }
   }

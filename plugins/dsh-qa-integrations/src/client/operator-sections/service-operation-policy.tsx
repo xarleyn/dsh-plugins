@@ -26,7 +26,10 @@ export function ServiceOperationPolicyField(props: {
   const inherited = props.entries.filter(([key]) => !known.has(key));
   return (
     <details className="qai-op__field" data-testid={props.testId}>
-      <summary className="qai-op__label">
+      <summary
+        className="qai-op__label"
+        data-testid="qa-integrations-service-access-profile-policy-summary"
+      >
         Операции сервисного аккаунта · настроено {props.entries.length}
       </summary>
       <span className="qai-op__hint">
@@ -53,6 +56,8 @@ export function ServiceOperationPolicyField(props: {
               </span>
               <select
                 className="qai-op__input"
+                data-testid="qa-integrations-service-access-profile-policy-operation"
+                data-dsh-row-key={entry.operation}
                 aria-label={`${entry.label} (${entry.operation})`}
                 value={policy[entry.operation] ?? ""}
                 disabled={props.disabled}
@@ -83,6 +88,8 @@ export function ServiceOperationPolicyField(props: {
             </span>
             <select
               className="qai-op__input"
+              data-testid="qa-integrations-service-access-profile-policy-inherited-rule"
+              data-dsh-row-key={key}
               aria-label={`Правило ${key}`}
               value={value}
               disabled={props.disabled}

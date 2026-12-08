@@ -88,7 +88,9 @@ export function OutputSection(props: ConfigProps) {
         className="msg-advanced"
         data-testid="safety-output-window-details"
       >
-        <summary>Rolling window</summary>
+        <summary data-testid="safety-output-window-summary">
+          Rolling window
+        </summary>
         <div className="msg-advanced-content msg-grid">
           <NumberField
             testId="safety-output-check-every-chars"

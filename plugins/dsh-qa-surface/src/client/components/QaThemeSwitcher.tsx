@@ -51,6 +51,7 @@ export function QaThemeSwitcher({
           key={id}
           type="button"
           className="dsh-qa-theme__option"
+          data-testid={`qa-theme-${id}`}
           title={THEME_LABELS[id]}
           aria-label={THEME_LABELS[id]}
           aria-pressed={preference === id}
