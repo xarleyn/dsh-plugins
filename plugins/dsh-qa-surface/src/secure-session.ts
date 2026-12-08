@@ -203,11 +203,14 @@ export class QaPolicyAdmission {
       "has" | "matchesSkill"
     >,
   ) {
-    this.attachmentAccess = new QaAttachmentAccess(ctx, attachmentRecovery, (id) =>
-      qaSharedDocumentationAssetsRoot(
-        this.config().tools.docsRoot,
-        this.workspaceAccess.get(id)?.sharedReadOnlyRoots ?? [],
-      ),
+    this.attachmentAccess = new QaAttachmentAccess(
+      ctx,
+      attachmentRecovery,
+      (id) =>
+        qaSharedDocumentationAssetsRoot(
+          this.config().tools.docsRoot,
+          this.workspaceAccess.get(id)?.sharedReadOnlyRoots ?? [],
+        ),
     );
     this.disposeWorkspaceGuard = ctx.tools.guard((execution) => {
       const session = execution.agent?.session;

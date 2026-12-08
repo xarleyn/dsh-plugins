@@ -559,7 +559,9 @@ export class QaAccountsDatabase {
   oidcSession(
     id: string,
     userId: string,
-  ): { readonly expiresAt: number; readonly chainStartedAt: number } | undefined {
+  ):
+    | { readonly expiresAt: number; readonly chainStartedAt: number }
+    | undefined {
     return readOidcSession(this.storage, id, userId);
   }
 
