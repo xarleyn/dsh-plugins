@@ -1,3 +1,14 @@
+## 0.1.14 (2026-12-08)
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Align package documentation with the implemented draft browser flow, bounded resize observation, and published localization package. ([d7687881](https://github.com/xarleyn/dsh-plugins/commit/d7687881))
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.1.13 (2026-11-16)
 
 ### 🩹 Fixes

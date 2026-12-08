@@ -1,3 +1,18 @@
+## 0.4.1 (2026-12-08)
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Cancel chat requests promptly while the credential store is still resolving their key. ([1463332f](https://github.com/xarleyn/dsh-plugins/commit/1463332f))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.4.0 (2026-11-16)
 
 ### 🚀 Features

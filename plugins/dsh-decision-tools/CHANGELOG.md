@@ -1,3 +1,14 @@
+## 0.1.4 (2026-12-08)
+
+### 🩹 Fixes
+
+- Reject repeated score levels even when their descriptions use a different order for the same JSON fields. ([70e4bd64](https://github.com/xarleyn/dsh-plugins/commit/70e4bd64))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.1.3 (2026-11-16)
 
 ### 🩹 Fixes

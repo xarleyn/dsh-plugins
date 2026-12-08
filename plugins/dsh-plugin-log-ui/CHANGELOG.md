@@ -1,3 +1,18 @@
+## 0.6.6 (2026-12-08)
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Keep a newly applied or revoked temporary log level visible when an older settings poll finishes. ([50a03da3](https://github.com/xarleyn/dsh-plugins/commit/50a03da3))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.6.5 (2026-11-16)
 
 ### 🩹 Fixes

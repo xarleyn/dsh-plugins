@@ -1,3 +1,19 @@
+## 0.3.0 (2026-12-08)
+
+### 🚀 Features
+
+- Preview and enforce a byte budget on a dedicated shared snapshot directory. Reclaim the oldest unused checkpoints and resume interrupted cleanup. ([ed928ff0](https://github.com/xarleyn/dsh-plugins/commit/ed928ff0))
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Checkpoint the previous model before switching routes inside a chat and restore each route's own KV snapshot when returning to it. ([03d57c7a](https://github.com/xarleyn/dsh-plugins/commit/03d57c7a))
+- Keep the last committed slot checkpoint available during interrupted saves and read native llama.cpp save acknowledgements. ([357c33e8](https://github.com/xarleyn/dsh-plugins/commit/357c33e8))
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.2.13 (2026-11-16)
 
 ### 🩹 Fixes

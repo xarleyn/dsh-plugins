@@ -1,3 +1,14 @@
+## 0.1.3 (2026-12-08)
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Report a loading service when its readiness endpoint returns HTTP 503 with an empty or plain-text body. ([4c424019](https://github.com/xarleyn/dsh-plugins/commit/4c424019))
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.1.2 (2026-11-16)
 
 ### 🩹 Fixes

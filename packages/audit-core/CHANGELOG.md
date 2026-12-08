@@ -1,3 +1,13 @@
+## 0.1.4 (2026-12-08)
+
+### 🩹 Fixes
+
+- Read audit schema v2 and show producer and auditor details alongside the audited session model. ([bd5e462f](https://github.com/xarleyn/dsh-plugins/commit/bd5e462f))
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.1.3 (2026-11-09)
 
 ### 🩹 Fixes

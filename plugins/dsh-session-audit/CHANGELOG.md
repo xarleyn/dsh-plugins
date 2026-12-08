@@ -1,3 +1,22 @@
+## 0.2.8 (2026-12-08)
+
+### 🩹 Fixes
+
+- Browse previous audits of a session and compare their findings and report lines against a selected baseline. ([033abee2](https://github.com/xarleyn/dsh-plugins/commit/033abee2))
+- Wait for the first audit scan when several callers start the service together. Pick up audits that arrive while a previous directory scan is still running. ([84dad369](https://github.com/xarleyn/dsh-plugins/commit/84dad369))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Read audit schema v2 and show producer and auditor details alongside the audited session model. ([bd5e462f](https://github.com/xarleyn/dsh-plugins/commit/bd5e462f))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+- Updated @yadsh/dsh-audit-core to 0.1.4
+- Updated @yadsh/dsh-audit-ui to 0.1.5
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.2.7 (2026-11-16)
 
 ### 🩹 Fixes

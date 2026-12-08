@@ -1,3 +1,19 @@
+## 0.2.7 (2026-12-08)
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Limit automatic scoring to 30 seconds across all batches and continue the agent step without compacting when the limit is reached. ([149dbbae](https://github.com/xarleyn/dsh-plugins/commit/149dbbae))
+- Respect the master switch and concurrent request limit when shaping tool results. Keep the full result when the classifier is busy or times out, and enforce archive retention in the background after each write. ([488805fd](https://github.com/xarleyn/dsh-plugins/commit/488805fd))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.2.6 (2026-11-16)
 
 ### 🩹 Fixes

@@ -1,3 +1,18 @@
+## 0.2.10 (2026-12-08)
+
+### 🩹 Fixes
+
+- Apply reduced preview limits to stored prompt history as soon as settings change. Turning previews off removes previously recorded text while keeping section counts and decisions. ([54877849](https://github.com/xarleyn/dsh-plugins/commit/54877849))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.2.9 (2026-11-16)
 
 ### 🩹 Fixes

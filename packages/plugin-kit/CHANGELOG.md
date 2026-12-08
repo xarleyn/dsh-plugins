@@ -1,3 +1,14 @@
+## 0.9.0 (2026-12-08)
+
+### 🚀 Features
+
+- Allow operators to enforce a tool list across a reviewer and its delegated local workers. Trusted delegation tools return their completed evidence before the verdict. ([1eb710c4](https://github.com/xarleyn/dsh-plugins/commit/1eb710c4))
+- Provide a shared UTC date formatter for Jira and Confluence rich text, including both second and millisecond timestamps. ([93f3e46d](https://github.com/xarleyn/dsh-plugins/commit/93f3e46d))
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.8.4 (2026-11-17)
 
 ### 🩹 Fixes

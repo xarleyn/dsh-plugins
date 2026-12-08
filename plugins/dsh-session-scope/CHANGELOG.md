@@ -1,3 +1,14 @@
+## 0.7.12 (2026-12-08)
+
+### 🩹 Fixes
+
+- Keep the most recently selected directory visible while older requests finish. A save from a closed scope editor can no longer dismiss another editor. ([894e6e4d](https://github.com/xarleyn/dsh-plugins/commit/894e6e4d))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.7.11 (2026-11-16)
 
 ### 🩹 Fixes

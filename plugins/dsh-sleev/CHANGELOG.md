@@ -1,3 +1,14 @@
+## 0.2.6 (2026-12-08)
+
+### 🩹 Fixes
+
+- Record a stopped model stream as cancelled in call history when a downstream listener reports cancellation by throwing. ([275e7ce1](https://github.com/xarleyn/dsh-plugins/commit/275e7ce1))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.2.5 (2026-11-16)
 
 ### 🩹 Fixes

@@ -1,3 +1,18 @@
+## 0.3.2 (2026-12-08)
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Count each document once when the live index changes between listing pages, and accurately report when more results may follow. ([a27651cf](https://github.com/xarleyn/dsh-plugins/commit/a27651cf))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.3.1 (2026-11-17)
 
 ### 🩹 Fixes

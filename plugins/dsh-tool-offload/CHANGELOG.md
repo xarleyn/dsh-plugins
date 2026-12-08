@@ -1,3 +1,19 @@
+## 0.2.1 (2026-12-08)
+
+### 🩹 Fixes
+
+- Apply one worker deadline to startup, generation and shutdown. Return the parent tool result on time and retain the slot until a late worker is cleaned up. ([03a0864f](https://github.com/xarleyn/dsh-plugins/commit/03a0864f))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Document how the payload ceiling affects worker calls and publish a reproducible benchmark of oversized tool results. ([75a57bbf](https://github.com/xarleyn/dsh-plugins/commit/75a57bbf))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.2.0 (2026-11-16)
 
 ### 🚀 Features

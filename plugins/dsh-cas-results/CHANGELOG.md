@@ -1,3 +1,21 @@
+## 0.1.12 (2026-12-08)
+
+### 🩹 Fixes
+
+- Clarify how TTL and quota eviction affect tool results referenced by saved chats. ([4878675f](https://github.com/xarleyn/dsh-plugins/commit/4878675f))
+- Read large tool results in verified pages and preserve complete UTF-8 characters when continuing text from the next byte offset. ([e8233a65](https://github.com/xarleyn/dsh-plugins/commit/e8233a65))
+  Concurrent writers with different compression settings now share a readable object, and submitting its original bytes repairs a mismatched representation.
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.1.11 (2026-11-16)
 
 ### 🩹 Fixes

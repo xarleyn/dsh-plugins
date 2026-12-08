@@ -1,3 +1,30 @@
+## 0.7.0 (2026-12-08)
+
+### 🚀 Features
+
+- Allow operators to enforce a tool list across a reviewer and its delegated local workers. Trusted delegation tools return their completed evidence before the verdict. ([1eb710c4](https://github.com/xarleyn/dsh-plugins/commit/1eb710c4))
+- Import and export a versioned domain catalog from the Plugins panel. Preview merge and replacement before committing the catalog as one snapshot. ([993e9f7e](https://github.com/xarleyn/dsh-plugins/commit/993e9f7e))
+- Add an opt-in execution archive for Host operators. Query recent runs by domain, mode, execution kind, status or archive ID across restarts. ([4561f7a0](https://github.com/xarleyn/dsh-plugins/commit/4561f7a0))
+- Let scope providers contribute versioned settings forms to the domain editor. Preserve opaque configuration and validate edits before saving. ([7cc3332a](https://github.com/xarleyn/dsh-plugins/commit/7cc3332a))
+- Let administrators review and publish individual account notes to their expert's common memory. Keep the personal source intact and record the publication in the audit trail. ([01e87d47](https://github.com/xarleyn/dsh-plugins/commit/01e87d47))
+
+### 🩹 Fixes
+
+- Cancel domain reviewers on a parent stop or round deadline even with all numeric limits disabled. Concurrent teardown waits for the same child disposal. A domain-experts service without cancellable review support now follows the configured failure policy before starting a reviewer. ([42dd8ba6](https://github.com/xarleyn/dsh-plugins/commit/42dd8ba6))
+- Reject delegation to a domain already in the current chain before starting another expert. ([75977de2](https://github.com/xarleyn/dsh-plugins/commit/75977de2))
+- Use the calling agent's current model for domain experts and require one-time chat-owner approval for a requested change of provider or model. ([d6a7ab6c](https://github.com/xarleyn/dsh-plugins/commit/d6a7ab6c))
+- Keep tied memory results in the same order before and after switching to SQLite, including records keyed with emoji and full-width characters. ([fbdc06b9](https://github.com/xarleyn/dsh-plugins/commit/fbdc06b9))
+- Show stored per-account memory of enabled domain and review experts in the QA console. Allow authorized maintenance of those records and initially select a namespace that contains notes. ([35fa8ca1](https://github.com/xarleyn/dsh-plugins/commit/35fa8ca1))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.6.5 (2026-11-17)
 
 ### 🩹 Fixes

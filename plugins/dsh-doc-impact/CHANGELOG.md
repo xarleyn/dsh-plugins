@@ -1,3 +1,19 @@
+## 0.5.6 (2026-12-08)
+
+### 🩹 Fixes
+
+- Track staged additions and compare pre-existing edits by content after a commit so documentation reminders reflect the work done during the turn. ([6fdd2bf8](https://github.com/xarleyn/dsh-plugins/commit/6fdd2bf8))
+- Reject extglob operators in workspace selectors before matching or scanning files. Existing rules using alternatives can use brace lists or separate entries. ([1559dd7e](https://github.com/xarleyn/dsh-plugins/commit/1559dd7e))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.5.5 (2026-11-16)
 
 ### 🩹 Fixes

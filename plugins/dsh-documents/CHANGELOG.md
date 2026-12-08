@@ -1,3 +1,22 @@
+## 0.9.4 (2026-12-08)
+
+### 🩹 Fixes
+
+- Read XLSX workbooks that use an explicit namespace prefix for SpreadsheetML elements. ([e1300d36](https://github.com/xarleyn/dsh-plugins/commit/e1300d36))
+- Accelerate paragraph matching in document comparison with an in-process Rust WebAssembly kernel. Preserve comparison scores and the original fallback on runtimes without WebAssembly code generation. ([f2a5ccda](https://github.com/xarleyn/dsh-plugins/commit/f2a5ccda))
+- Rebuild converted documents on their first request after the configured cache age expires. ([0f45a05b](https://github.com/xarleyn/dsh-plugins/commit/0f45a05b))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Read Word 97–2003 attachments directly in the chat and convert them to downloadable DOCX documents on request. ([be12188d](https://github.com/xarleyn/dsh-plugins/commit/be12188d))
+- Read DOC, DOCX and PDF fragments from the selected source with references to the original text block, section, table row or page. Keep repeated extraction results briefly in the isolated reader's memory. ([f55b7d11](https://github.com/xarleyn/dsh-plugins/commit/f55b7d11))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.9.3 (2026-11-17)
 
 ### 🩹 Fixes

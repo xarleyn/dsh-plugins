@@ -1,3 +1,18 @@
+## 0.4.6 (2026-12-08)
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Count opening tabs toward the session limit and close pages that finish opening after their session ends. ([968e8993](https://github.com/xarleyn/dsh-plugins/commit/968e8993))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-qa-surface to 0.23.6
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.4.5 (2026-11-16)
 
 ### 🩹 Fixes

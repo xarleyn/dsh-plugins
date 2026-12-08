@@ -1,3 +1,18 @@
+## 0.7.7 (2026-12-08)
+
+### 🩹 Fixes
+
+- Preserve dates, mentions and named emoji in Jira pages. Mark a Confluence attachment list as partial when the server reports another page. ([b721d9b0](https://github.com/xarleyn/dsh-plugins/commit/b721d9b0))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.7.6 (2026-11-16)
 
 ### 🩹 Fixes

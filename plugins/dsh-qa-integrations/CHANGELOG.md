@@ -1,3 +1,24 @@
+## 0.12.0 (2026-12-08)
+
+### 🚀 Features
+
+- Add read-only Directus connections for multiple servers, with scoped record lookups, filtered scans that resume after chat compaction, linked file metadata and a manual chat skill. ([816eb8eb](https://github.com/xarleyn/dsh-plugins/commit/816eb8eb))
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Document how the Plugins panel exposes account integrations and operator settings on a managed Host. ([c3742589](https://github.com/xarleyn/dsh-plugins/commit/c3742589))
+- Continue Jira comments from the next unread row. Preserve calendar dates in Jira and Confluence rich text and render Jira mentions and emoji with their original punctuation. ([a7a0a847](https://github.com/xarleyn/dsh-plugins/commit/a7a0a847))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-qa-surface to 0.23.6
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.11.4 (2026-11-17)
 
 ### 🩹 Fixes

@@ -1,3 +1,14 @@
+## 0.2.10 (2026-12-08)
+
+### 🩹 Fixes
+
+- Attribute new corrections to the chat where they were written, using inherited messages as context. A cancelled scan stops before publishing further evidence or advancing its cursor. ([17717ba8](https://github.com/xarleyn/dsh-plugins/commit/17717ba8))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.2.9 (2026-11-16)
 
 ### 🩹 Fixes

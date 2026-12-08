@@ -1,3 +1,23 @@
+## 0.4.0 (2026-12-08)
+
+### 🚀 Features
+
+- Save verified layout repairs in the Host profile and require revalidation after a target package update. ([d964725c](https://github.com/xarleyn/dsh-plugins/commit/d964725c))
+
+### 🩹 Fixes
+
+- Cancel pending layout repairs when the operator changes repair settings or switches to Observe. ([0b18669a](https://github.com/xarleyn/dsh-plugins/commit/0b18669a))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Align package documentation with the implemented draft browser flow, bounded resize observation, and published localization package. ([d7687881](https://github.com/xarleyn/dsh-plugins/commit/d7687881))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.3.6 (2026-11-16)
 
 ### 🩹 Fixes

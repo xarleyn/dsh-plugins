@@ -1,3 +1,21 @@
+## 0.5.8 (2026-12-08)
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Keep queued messages ahead of the session commit when multiple chats reconnect at once. Queueing during an outage no longer rereads the entire backlog for each new message. ([cea5721c](https://github.com/xarleyn/dsh-plugins/commit/cea5721c))
+- Include the wait for a proxy HTTP slot in the request timeout. Drop expired ([77b6b4fa](https://github.com/xarleyn/dsh-plugins/commit/77b6b4fa))
+  or cancelled queued calls before dispatch and report which phase timed out.
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-qa-surface to 0.23.6
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.5.7 (2026-11-16)
 
 ### 🩹 Fixes

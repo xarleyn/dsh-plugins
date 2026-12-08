@@ -1,3 +1,27 @@
+## 0.4.0 (2026-12-08)
+
+### 🚀 Features
+
+- Allow operators to enforce a tool list across a reviewer and its delegated local workers. Trusted delegation tools return their completed evidence before the verdict. ([1eb710c4](https://github.com/xarleyn/dsh-plugins/commit/1eb710c4))
+
+### 🩹 Fixes
+
+- Release the turn immediately when the caller cancels a review, including while its reviewer is starting. Late results cannot steer the cancelled turn. ([34475d56](https://github.com/xarleyn/dsh-plugins/commit/34475d56))
+- Cancel domain reviewers on a parent stop or round deadline even with all numeric limits disabled. Concurrent teardown waits for the same child disposal. A domain-experts service without cancellable review support now follows the configured failure policy before starting a reviewer. ([42dd8ba6](https://github.com/xarleyn/dsh-plugins/commit/42dd8ba6))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Open the independent review verdict and its findings from the answer's review status. ([a9637063](https://github.com/xarleyn/dsh-plugins/commit/a9637063))
+- Open the exact documentation edition reported by search, recover duplicate code source prefixes within the selected checkout, and guide Jira and Confluence requests to skill-granted tools. Align the review summary's status with blocking structured findings and keep supported deliverables when independent review cannot complete. ([06baaa2d](https://github.com/xarleyn/dsh-plugins/commit/06baaa2d))
+- Preserve complete review verdicts and use the same scrollable dialog size for reviews and chat audits. ([5787a75b](https://github.com/xarleyn/dsh-plugins/commit/5787a75b))
+- Require resolution of every blocking review field. Support a dedicated workbook review route and restore only the QA guidance needed by the current request. ([4d852e59](https://github.com/xarleyn/dsh-plugins/commit/4d852e59))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.3.10 (2026-11-17)
 
 ### 🩹 Fixes

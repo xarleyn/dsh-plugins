@@ -1,3 +1,18 @@
+## 0.2.7 (2026-12-08)
+
+### 🩹 Fixes
+
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+- Keep the latest preset roster on screen when an earlier refresh finishes late. ([d0989ccd](https://github.com/xarleyn/dsh-plugins/commit/d0989ccd))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.2.6 (2026-11-16)
 
 ### 🩹 Fixes

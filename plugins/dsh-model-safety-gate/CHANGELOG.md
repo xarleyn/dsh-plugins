@@ -1,3 +1,18 @@
+## 0.3.6 (2026-12-08)
+
+### 🩹 Fixes
+
+- Send the classification instructions and the content being checked to DSH models. Apply the configured failure policy at the deadline even when a provider is still waiting. ([7cd26477](https://github.com/xarleyn/dsh-plugins/commit/7cd26477))
+- Support DeepSeek Harness 0.2.2-rc.5 and resolve the host release consistently across plugins. ([cac570d7](https://github.com/xarleyn/dsh-plugins/commit/cac570d7))
+
+### 🧱 Updated Dependencies
+
+- Updated @yadsh/dsh-plugin-kit to 0.9.0
+
+### ❤️ Thank You
+
+- xarleyn @xarleyn
+
 ## 0.3.5 (2026-11-16)
 
 ### 🩹 Fixes
